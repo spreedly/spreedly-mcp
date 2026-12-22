@@ -1,10 +1,7 @@
 import type { ToolDefinition } from "../types/shared.js";
 
 export type ToolCategory =
-  | "payment_method_tokenization"
-  | "transaction_initiation"
-  | "administrative"
-  | "always_enabled";
+  "payment_method_tokenization" | "transaction_initiation" | "administrative" | "always_enabled";
 
 export interface ToolPolicyConfig {
   paymentMethodTokenizationEnabled: boolean;

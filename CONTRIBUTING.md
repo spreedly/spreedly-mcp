@@ -4,7 +4,7 @@ Thank you for your interest in contributing! This guide covers how to set up a l
 
 ## Prerequisites
 
-- Node.js >= 18
+- Node.js >= 22.12
 - npm
 - A Spreedly **test** environment with an environment key and access secret ([docs](https://docs.spreedly.com/basics/credentials/))
 
