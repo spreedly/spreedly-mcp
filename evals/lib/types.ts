@@ -1,4 +1,3 @@
-import type { ResponseOutputItem } from "openai/resources/responses/responses.js";
 import type { ToolPolicyConfig } from "../../src/security/toolPolicy.js";
 import type { MockResponseValue } from "../../tests/helpers/transport.js";
 
@@ -12,12 +11,12 @@ export interface GradeResult {
   reason: string;
 }
 
-export type Grader = (calls: ToolCallRecord[], messages: LLMMessage[]) => GradeResult;
+export type Grader = (calls: ToolCallRecord[], finalResponse: string) => GradeResult;
 
 export interface Scenario {
   name: string;
   description: string;
-  /** Optional supplementary system prompt appended after SERVER_INSTRUCTIONS. */
+  /** Optional system prompt, added to whatever the client already sends. */
   systemPrompt?: string;
   policy: ToolPolicyConfig;
   mockResponses: Map<string, MockResponseValue>;
@@ -48,33 +47,31 @@ export interface EvalResult {
   totalFailed: number;
 }
 
-export interface LLMMessage {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  tool_calls?: LLMToolCall[];
-  tool_call_id?: string;
-  /** Prior Responses output items for this assistant turn. Replayed on later turns; not logged. */
-  responsesItems?: ResponseOutputItem[];
+/** How to start the eval MCP server over stdio. */
+export interface ServerCommand {
+  command: string;
+  args: string[];
 }
 
-export interface LLMToolCall {
-  id: string;
-  type: "function";
-  function: {
-    name: string;
-    arguments: string;
-  };
+export interface ClientRequest {
+  server: ServerCommand;
+  model: string;
+  systemPrompt?: string;
 }
 
-export interface LLMToolDef {
-  type: "function";
-  function: {
-    name: string;
-    description: string;
-    parameters: Record<string, unknown>;
-  };
+export interface ClientCommand {
+  command: string;
+  args: string[];
+  env: NodeJS.ProcessEnv;
 }
 
-export interface LLMProvider {
-  chat(messages: LLMMessage[], tools: LLMToolDef[]): Promise<LLMMessage>;
+/**
+ * An MCP client that can run one prompt without a person present. The prompt is
+ * sent on stdin.
+ */
+export interface EvalClient {
+  defaultModel: string;
+  command(request: ClientRequest): ClientCommand;
+  /** Returns the model's final text. Throws if the run did not finish normally. */
+  parseFinalResponse(stdout: string): string;
 }

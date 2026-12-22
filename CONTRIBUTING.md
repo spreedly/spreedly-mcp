@@ -112,7 +112,7 @@ Most MCP clients need a restart (or a "reload MCP servers" action) to pick up co
 
 Credentials must stay out of version control. This repo's `.gitignore` excludes:
 
-- `.env` and `.env.*` (except `.env.example`)
+- `.env` and `.env.*`
 - `.cursor/` and `.vscode/` directories (which may contain MCP configs with credentials)
 
 Before committing, verify you aren't including secrets:
@@ -155,22 +155,14 @@ The test suite includes **MCP integration tests** (`tests/integration/`) that sp
 
 ## Running Behavioral Evals
 
-Evals are LLM-in-the-loop tests that verify AI agents make correct decisions when using the MCP server (e.g. correct token reuse, respecting tool policies, avoiding wasteful patterns). They run through the **real MCP server** with a mocked Spreedly transport, so the LLM receives actual `SERVER_INSTRUCTIONS`, real tool definitions with annotations, and responses formatted by the production middleware. No Spreedly credentials needed, but an OpenAI API key is required.
+Evals are LLM-in-the-loop tests that verify AI agents make correct decisions when using the MCP server (e.g. correct token reuse, respecting tool policies, avoiding wasteful patterns). They run through the **real MCP server** with a mocked Spreedly transport, driven by a real MCP client, so the LLM sees what users' agents see: `SERVER_INSTRUCTIONS` as the client delivers them, real tool definitions with annotations, and responses formatted by the production middleware. No Spreedly credentials needed, but you need [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in.
 
 Evals are **not** run in CI. Please run them locally before submitting changes that affect `src/instructions.ts` (server instructions), tool descriptions, tool policies, or the tool schemas.
-
-### Setup
-
-```bash
-cp .env.example .env
-# Edit .env and set your OpenAI API key:
-#   OPENAI_API_KEY=sk-...
-```
 
 ### Running
 
 ```bash
-# Run all scenarios (defaults to gpt-5.6-luna)
+# Run all scenarios (defaults to Claude Haiku 5.5)
 npm run test:evals
 
 # Run a specific scenario group
@@ -178,11 +170,11 @@ npm run test:evals -- --scenario token-reuse
 npm run test:evals -- --scenario policy-enforcement
 npm run test:evals -- --scenario wasteful-patterns
 
-# Run against all models (gpt-5-nano, gpt-5-mini, gpt-5)
-npm run test:evals -- --matrix
+# Use a different model
+npm run test:evals -- --model claude-opus-5-6
 ```
 
-See `evals/README.md` for full details on adding scenarios, available graders, and using alternative LLM providers.
+See `evals/README.md` for full details on adding scenarios, available graders, and adding another MCP client.
 
 ## Debugging the MCP Server
 

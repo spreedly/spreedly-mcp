@@ -1,26 +1,15 @@
-import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { scenarioGroups } from "./scenarios/index.js";
-import {
-  createProvider,
-  DEFAULT_MODEL,
-  isOpenAIApiHost,
-  resolveEvalApi,
-  resolveReasoningEffort,
-  withThrottle,
-} from "./lib/providers.js";
+import { clients, DEFAULT_CLIENT } from "./lib/clients.js";
 import { runAllScenarios } from "./lib/runner.js";
 import type { EvalResult, Scenario } from "./lib/types.js";
-
-loadDotenv();
 
 const { values } = parseArgs({
   options: {
     scenario: { type: "string", short: "s" },
+    client: { type: "string", default: DEFAULT_CLIENT },
     model: { type: "string", short: "m" },
-    concurrency: { type: "string", short: "c" },
-    pause: { type: "string", short: "p" },
-    api: { type: "string" },
+    concurrency: { type: "string", short: "c", default: "5" },
     help: { type: "boolean", short: "h" },
   },
   strict: true,
@@ -31,40 +20,32 @@ if (values.help) {
 Usage: npm run test:evals [-- options]
 
 Options:
-  -s, --scenario <name>   Run a specific scenario group (token-reuse, policy-enforcement, wasteful-patterns)
-  -m, --model <model>     Model name (default: gpt-5.6-luna)
-  --api <api>             responses (default) or chat.completions
+  -s, --scenario <name>   Run one scenario group: ${Object.keys(scenarioGroups).join(", ")}
+      --client <name>     MCP client to drive: ${Object.keys(clients).join(", ")} (default: ${DEFAULT_CLIENT})
+  -m, --model <model>     Model name (default: ${clients[DEFAULT_CLIENT].defaultModel})
   -c, --concurrency <n>   Max scenarios to run in parallel (default: 5)
-  -p, --pause <ms>        Minimum ms between LLM API calls (default: 0, no throttle)
   -h, --help              Show this help message
 
 Examples:
-  npm run test:evals                              # Run all evals with default model
+  npm run test:evals                              # Run all evals with the default model
   npm run test:evals -- --scenario token-reuse    # Run only token-reuse scenarios
-  npm run test:evals -- --model gpt-4o            # Use a different model
-  npm run test:evals -- --api chat.completions    # Force Chat Completions (older local servers)
+  npm run test:evals -- --model claude-opus-5-6   # Use a different model
   npm run test:evals -- --concurrency 2           # Limit concurrency to avoid rate limits
-  npm run test:evals -- --concurrency 1 --pause 2000  # Serial with 2s gap between LLM calls
-
-Environment variables:
-  OPENAI_BASE_URL       Override LLM endpoint (default: https://api.openai.com/v1)
-  OPENAI_API_KEY        API key for the LLM provider (required)
-  EVAL_API              responses (default) or chat.completions (overridden by --api)
-  EVAL_REASONING_EFFORT OpenAI Responses reasoning effort (default: medium)
-  EVAL_CONCURRENCY      Default concurrency limit (overridden by --concurrency)
-  EVAL_PAUSE_MS         Default pause between LLM calls in ms (overridden by --pause)
-
-  Set these in a .env file in the project root, or export them in your shell.
 `);
   process.exit(0);
 }
 
-const model = values.model || DEFAULT_MODEL;
-const evalApi = resolveEvalApi(values.api);
-const reasoningEffort =
-  evalApi === "responses" && isOpenAIApiHost() ? resolveReasoningEffort() : undefined;
-const concurrency = parseInt(values.concurrency || process.env.EVAL_CONCURRENCY || "5", 10);
-const pauseMs = parseInt(values.pause || process.env.EVAL_PAUSE_MS || "0", 10);
+const client = clients[values.client];
+if (!client) {
+  console.error(`Unknown client: ${values.client}. Available: ${Object.keys(clients).join(", ")}`);
+  process.exit(1);
+}
+const model = values.model || client.defaultModel;
+const concurrency = parseInt(values.concurrency, 10);
+if (!(concurrency > 0)) {
+  console.error(`Invalid --concurrency: ${values.concurrency}. Use a whole number above 0.`);
+  process.exit(1);
+}
 const scenarioFilter = values.scenario;
 
 let groups: Record<string, Scenario[]>;
@@ -83,16 +64,12 @@ if (scenarioFilter) {
 
 const totalScenarios = Object.values(groups).reduce((n, s) => n + s.length, 0);
 console.error(`\nSpreedly MCP Behavioral Evals`);
+console.error(`Client: ${values.client}`);
 console.error(`Model: ${model}`);
-console.error(`API: ${evalApi}`);
-if (reasoningEffort) console.error(`Reasoning effort: ${reasoningEffort}`);
 console.error(`Concurrency: ${concurrency}`);
-if (pauseMs > 0) console.error(`Pause: ${pauseMs}ms between LLM calls`);
 console.error(`Scenarios: ${totalScenarios}\n`);
 
-const baseProvider = createProvider(model, { api: evalApi });
-const provider = pauseMs > 0 ? withThrottle(baseProvider, pauseMs) : baseProvider;
-const result = await runAllScenarios(groups, provider, model, concurrency);
+const result = await runAllScenarios(groups, client, model, concurrency);
 
 console.log("\n" + formatResults(result));
 
@@ -102,11 +79,6 @@ function formatResults(result: EvalResult): string {
   const lines: string[] = [];
   lines.push("=".repeat(60));
   lines.push(`EVAL RESULTS -- Model: ${result.model}`);
-  if (reasoningEffort) {
-    lines.push(`API: ${evalApi} | Reasoning effort: ${reasoningEffort}`);
-  } else {
-    lines.push(`API: ${evalApi}`);
-  }
   lines.push("=".repeat(60));
 
   for (const group of result.groups) {
@@ -154,26 +126,4 @@ function formatResults(result: EvalResult): string {
   }
 
   return lines.join("\n");
-}
-
-function loadDotenv(): void {
-  try {
-    const content = readFileSync(".env", "utf-8");
-    for (const line of content.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const eqIdx = trimmed.indexOf("=");
-      if (eqIdx === -1) continue;
-      const key = trimmed.slice(0, eqIdx).trim();
-      const value = trimmed
-        .slice(eqIdx + 1)
-        .trim()
-        .replace(/^["']|["']$/g, "");
-      if (!process.env[key]) {
-        process.env[key] = value;
-      }
-    }
-  } catch {
-    // .env file is optional
-  }
 }
