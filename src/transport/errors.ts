@@ -1,3 +1,6 @@
+export const REQUEST_TIMED_OUT =
+  "Request timed out. It may still have gone through, so check before sending it again.";
+
 export class SpreedlyError extends Error {
   readonly statusCode?: number;
   readonly errorType?: "timeout" | "network" | "internal";
@@ -59,8 +62,8 @@ export class SpreedlyRateLimitError extends SpreedlyError {
 
   constructor(retryAfterMs?: number) {
     const msg = retryAfterMs
-      ? `Rate limit exceeded. Retry after ${Math.ceil(retryAfterMs / 1000)} seconds.`
-      : "Rate limit exceeded. Please slow down requests.";
+      ? `Rate limit exceeded. Report this and stop. Calls will fail for the next ${Math.ceil(retryAfterMs / 1000)} seconds.`
+      : "Rate limit exceeded. Report this and stop. Calls will fail until the limit resets.";
     super(msg, 429);
     this.name = "SpreedlyRateLimitError";
     this.retryAfterMs = retryAfterMs;
@@ -69,7 +72,10 @@ export class SpreedlyRateLimitError extends SpreedlyError {
 
 export class SpreedlyGatewayError extends SpreedlyError {
   constructor(statusCode: number) {
-    super("Spreedly API is temporarily unavailable. Please try again shortly.", statusCode);
+    super(
+      "Spreedly API is temporarily unavailable. If the operator gave a fallback, use it now. Otherwise report this and do not retry.",
+      statusCode,
+    );
     this.name = "SpreedlyGatewayError";
   }
 }
@@ -110,7 +116,7 @@ export function mapHttpStatusToError(
       error = new SpreedlyNotFoundError();
       break;
     case 408:
-      error = new SpreedlyError("Request timed out.", 408);
+      error = new SpreedlyError(REQUEST_TIMED_OUT, 408);
       break;
     case 422:
       error = new SpreedlyValidationError(

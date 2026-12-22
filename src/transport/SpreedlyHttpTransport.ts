@@ -1,4 +1,4 @@
-import { mapHttpStatusToError, SpreedlyError } from "./errors.js";
+import { mapHttpStatusToError, REQUEST_TIMED_OUT, SpreedlyError } from "./errors.js";
 import {
   DEFAULT_BASE_URL,
   DEFAULT_TIMEOUT_MS,
@@ -79,7 +79,7 @@ export function createTransport(
         throw error;
       }
       if (error instanceof DOMException && error.name === "AbortError") {
-        throw new SpreedlyError("Request timed out.", undefined, "timeout");
+        throw new SpreedlyError(REQUEST_TIMED_OUT, undefined, "timeout");
       }
       if (error instanceof TypeError && error.message.includes("fetch")) {
         throw new SpreedlyError(

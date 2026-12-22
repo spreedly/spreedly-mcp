@@ -103,7 +103,10 @@ export const CreatePaymentMethodSchema = z
 
 export const ListPaymentMethodsSchema = z
   .object({
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
     metadata: z.record(z.string(), z.string()).optional().describe("A metadata key/value pair"),
     state: z
@@ -191,7 +194,10 @@ export const RecachePaymentMethodSchema = z
 export const ListPaymentMethodTransactionsSchema = z
   .object({
     payment_method_token: z.string().describe("The token of the payment method"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
   })
   .strict();
@@ -199,7 +205,10 @@ export const ListPaymentMethodTransactionsSchema = z
 export const ListPaymentMethodEventsSchema = z
   .object({
     payment_method_token: z.string().describe("The token of the payment method"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     count: z.string().optional().describe("The number of events to return"),
     include_transactions: z
       .boolean()
@@ -243,7 +252,10 @@ export const ShowPaymentMethodEventSchema = z
 export const ListAllPaymentMethodEventsSchema = z
   .object({
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     event_type: z.string().optional().describe("Event Type"),
     count: z.string().optional().describe("The number of events to return"),
     include_transactions: z

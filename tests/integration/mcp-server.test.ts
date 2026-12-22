@@ -114,15 +114,6 @@ describe("MCP server instructions", () => {
     const instructions = harness.client.getInstructions();
     expect(instructions).toBe(SERVER_INSTRUCTIONS);
   });
-
-  it("instructions contain key sections", async () => {
-    harness = await createMcpHarness(ALL_DISABLED);
-    const instructions = harness.client.getInstructions()!;
-    expect(instructions).toContain("Terminology");
-    expect(instructions).toContain("Should I Reuse a Token");
-    expect(instructions).toContain("Amount Format");
-    expect(instructions).toContain("Common Workflows");
-  });
 });
 
 describe("MCP tool listing", () => {

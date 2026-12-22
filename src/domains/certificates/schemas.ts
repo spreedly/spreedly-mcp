@@ -63,7 +63,10 @@ export const GenerateCertificateSchema = z
 export const ListCertificatesSchema = z
   .object({
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
   })
   .strict();
 

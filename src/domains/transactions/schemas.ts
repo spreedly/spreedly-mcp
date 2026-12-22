@@ -20,7 +20,10 @@ export const ListTransactionsSchema = z
       .optional()
       .describe("Filter transactions by state"),
     count: z.string().optional().describe("Number of transactions to return"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
   })
   .strict();

@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** requires Node.js 22 or later. Node.js 18 and 20 are end of life
+- Server instructions are now under 2,048 characters, so MCP clients that cut long instructions deliver all of them. Guidance for a single tool moved to that tool's description
+- Timeout, 429, and 502/503/504 error messages now say what to do next instead of suggesting a retry
 
 ### Security
 

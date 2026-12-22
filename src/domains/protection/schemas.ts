@@ -44,7 +44,10 @@ export const ForwardClaimSchema = z
 export const ListProtectionEventsSchema = z
   .object({
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     count: z.string().optional().describe("Number of events to return"),
     state: z.enum(["pending", "succeeded", "failed"]).optional().describe("Filter events by state"),
   })

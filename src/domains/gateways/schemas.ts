@@ -48,7 +48,10 @@ export const CreateGatewaySchema = z
 
 export const ListGatewaysSchema = z
   .object({
-    since_token: z.string().optional().describe("Pagination token to fetch results after"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     order: z.enum(["asc", "desc"]).optional().describe("Sort order by creation date"),
     count: z.string().optional().describe("Number of gateways to return"),
   })
@@ -93,7 +96,10 @@ export const RetainGatewaySchema = z
 export const ListGatewayTransactionsSchema = z
   .object({
     gateway_token: z.string().describe("The token of the gateway"),
-    since_token: z.string().optional().describe("Pagination token"),
+    since_token: z
+      .string()
+      .optional()
+      .describe("Token of the last item on the previous page, to get the next page"),
     order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
     state: z
       .enum([

@@ -240,6 +240,12 @@ The `authorize`, `purchase`, and `confirm` tools primarily operate on existing `
 
 `spreedly_network_tokenization_card_metadata`, `spreedly_network_tokenization_token_status`
 
+## Response Format
+
+Every tool returns JSON with a `_metadata` object: `durationMs`, and when Spreedly responded, `httpStatusCode` and `requestId` (useful for support requests).
+
+Errors set `isError: true` and include an `error` object with `message` and `httpStatusCode`. `httpStatusCode` is `null` when there was no Spreedly response: either the input was invalid, or the request failed and `errorType` is `timeout`, `network`, or `internal`. Some errors add detail: `fieldErrors` (422), `transactionToken` (402), and `retryAfterMs` (429).
+
 ## Common Workflows
 
 ### Tokenize and Charge a Card

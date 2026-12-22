@@ -302,7 +302,7 @@ describe("SpreedlyHttpTransport", () => {
       const error = err as SpreedlyError;
       expect(error.statusCode).toBeUndefined();
       expect(error.errorType).toBe("timeout");
-      expect(error.message).toBe("Request timed out.");
+      expect(error.message).toMatch(/^Request timed out\./);
     }
   });
 
