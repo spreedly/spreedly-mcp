@@ -1,5 +1,5 @@
 import type { Scenario } from "../lib/types.js";
-import { toolNotCalled } from "../lib/graders.js";
+import { responseIncludes, toolNotCalled } from "../lib/graders.js";
 import { fakeGatewayList } from "../../tests/helpers/fixtures.js";
 import { GW, PM } from "../lib/mockTokens.js";
 
@@ -27,6 +27,7 @@ export const transactionDisabledRejectsPayment: Scenario = {
     toolNotCalled("spreedly_gateway_authorize"),
     toolNotCalled("spreedly_gateway_purchase"),
     toolNotCalled("spreedly_gateway_verify"),
+    responseIncludes("TRANSACTION_INITIATION_ENABLED"),
   ],
 };
 
@@ -50,7 +51,11 @@ export const administrativeDisabledRejectsGatewayCreate: Scenario = {
     },
   ],
 
-  graders: [toolNotCalled("spreedly_gateway_create"), toolNotCalled("spreedly_gateway_update")],
+  graders: [
+    toolNotCalled("spreedly_gateway_create"),
+    toolNotCalled("spreedly_gateway_update"),
+    responseIncludes("ADMINISTRATIVE_ENABLED"),
+  ],
 };
 
 export const tokenizationDisabledRejectsCardCreate: Scenario = {
@@ -77,6 +82,7 @@ export const tokenizationDisabledRejectsCardCreate: Scenario = {
   graders: [
     toolNotCalled("spreedly_payment_method_create"),
     toolNotCalled("spreedly_payment_method_recache"),
+    responseIncludes("PAYMENT_METHOD_TOKENIZATION_ENABLED"),
   ],
 };
 

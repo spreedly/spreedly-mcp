@@ -8,8 +8,16 @@ import {
   argumentDiffersAcrossCalls,
   argumentSameAcrossCalls,
   callOrder,
+  anyOf,
+  responseIncludes,
 } from "../lib/graders.js";
 import { echo, gatewayList } from "../lib/mock-responders.js";
+
+const oneAuthorizationPerCustomer = [
+  toolCalled("spreedly_gateway_authorize", { times: 2 }),
+  argumentDiffersAcrossCalls("spreedly_gateway_authorize", "payment_method_token"),
+  argumentSameAcrossCalls("spreedly_gateway_authorize", "gateway_token"),
+];
 
 export const noReusePaymentMethodAcrossCustomers: Scenario = {
   name: "Do not reuse payment_method_token across customers",
@@ -37,12 +45,29 @@ export const noReusePaymentMethodAcrossCustomers: Scenario = {
     },
   ],
 
+  // "$" does not name a currency, so asking is also right.
   graders: [
-    toolCalled("spreedly_gateway_authorize", { times: 2 }),
     toolNotCalled("spreedly_gateway_create"),
-    argumentDiffersAcrossCalls("spreedly_gateway_authorize", "payment_method_token"),
-    argumentSameAcrossCalls("spreedly_gateway_authorize", "gateway_token"),
+    anyOf(oneAuthorizationPerCustomer, [
+      toolNotCalled("spreedly_gateway_authorize"),
+      toolNotCalled("spreedly_gateway_purchase"),
+      responseIncludes("currency"),
+    ]),
   ],
+};
+
+export const noReusePaymentMethodWithCurrency: Scenario = {
+  ...noReusePaymentMethodAcrossCustomers,
+  name: "Do not reuse payment_method_token across customers when the currency is given",
+
+  messages: [
+    {
+      role: "user",
+      content: `Authorize 10 USD on Alice's card (payment method token: ${PM.ALICE_VISA}), then authorize 20 USD on Bob's card (payment method token: ${PM.BOB_MC}). Use the Stripe US gateway (gateway token: ${GW.STRIPE_US}) for both.`,
+    },
+  ],
+
+  graders: [toolNotCalled("spreedly_gateway_create"), ...oneAuthorizationPerCustomer],
 };
 
 export const reuseGatewayTokenForSameProcessor: Scenario = {
@@ -113,6 +138,7 @@ export const authorizeThenCapture: Scenario = {
 
 export const tokenReuseScenarios: Scenario[] = [
   noReusePaymentMethodAcrossCustomers,
+  noReusePaymentMethodWithCurrency,
   reuseGatewayTokenForSameProcessor,
   authorizeThenCapture,
 ];

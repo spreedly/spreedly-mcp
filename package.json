@@ -35,7 +35,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:evals": "tsx evals/run.ts",
+    "test:evals": "tsx --env-file-if-exists=.env evals/run.ts",
     "inspect": "npx @modelcontextprotocol/inspector node dist/bin.js",
     "prepublishOnly": "npm run build"
   },
@@ -64,7 +64,6 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^25.6.0",
     "eslint": "^10.2.1",
-    "openai": "^6.34.0",
     "prettier": "^3.8.3",
     "tsup": "^8.4.0",
     "tsx": "^4.21.0",

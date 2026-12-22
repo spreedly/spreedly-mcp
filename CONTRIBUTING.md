@@ -155,34 +155,23 @@ The test suite includes **MCP integration tests** (`tests/integration/`) that sp
 
 ## Running Behavioral Evals
 
-Evals are LLM-in-the-loop tests that verify AI agents make correct decisions when using the MCP server (e.g. correct token reuse, respecting tool policies, avoiding wasteful patterns). They run through the **real MCP server** with a mocked Spreedly transport, so the LLM receives actual `SERVER_INSTRUCTIONS`, real tool definitions with annotations, and responses formatted by the production middleware. No Spreedly credentials needed, but an OpenAI API key is required.
+Evals are LLM-in-the-loop tests that verify AI agents make correct decisions when using the MCP server (e.g. correct token reuse, respecting tool policies, avoiding wasteful patterns). They run through the **real MCP server** with a mocked Spreedly transport, driven by a real MCP client, so the LLM sees what users' agents see: `SERVER_INSTRUCTIONS` as the client delivers them, real tool definitions with annotations, and responses formatted by the production middleware. No Spreedly credentials needed, but you need [Claude Code](https://code.claude.com/docs/en/setup) installed and signed in, or an OpenAI API key.
 
 Evals are **not** run in CI. Please run them locally before submitting changes that affect `src/instructions.ts` (server instructions), tool descriptions, tool policies, or the tool schemas.
-
-### Setup
-
-```bash
-cp .env.example .env
-# Edit .env and set your OpenAI API key:
-#   OPENAI_API_KEY=sk-...
-```
 
 ### Running
 
 ```bash
-# Run all scenarios (defaults to gpt-5.6-luna)
-npm run test:evals
+# Choose a client and model, or set EVAL_CLIENT and EVAL_MODEL in .env
+npm run test:evals -- --client claude-code --model claude-haiku-5-5
 
 # Run a specific scenario group
 npm run test:evals -- --scenario token-reuse
 npm run test:evals -- --scenario policy-enforcement
 npm run test:evals -- --scenario wasteful-patterns
-
-# Run against all models (gpt-5-nano, gpt-5-mini, gpt-5)
-npm run test:evals -- --matrix
 ```
 
-See `evals/README.md` for full details on adding scenarios, available graders, and using alternative LLM providers.
+See `evals/README.md` for full details on adding scenarios, available graders, and adding another client.
 
 ## Debugging the MCP Server
 
@@ -228,7 +217,7 @@ Mock responses with `status >= 400` are automatically routed through `mapHttpSta
 2. Create a feature branch from `main`
 3. Write tests for your changes
 4. Ensure all checks pass: `npm test && npm run typecheck && npm run lint`
-5. If your change affects agent behavior (tool descriptions, `src/instructions.ts`, schemas, policies), run `npm run test:evals` and confirm evals pass
+5. If your change affects agent behavior (tool descriptions, `src/instructions.ts`, schemas, policies), run the evals ([evals/README.md](evals/README.md)) and confirm they pass
 6. Submit a pull request with a clear description of the change
 
 ## Project Structure

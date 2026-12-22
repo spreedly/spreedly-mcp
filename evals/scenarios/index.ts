@@ -8,17 +8,6 @@ import { parameterSelection } from "./parameter-selection.js";
 import { errorHandlingScenarios } from "./error-handling.js";
 import type { Scenario } from "../lib/types.js";
 
-export const allScenarios: Scenario[] = [
-  ...tokenReuseScenarios,
-  ...policyEnforcementScenarios,
-  ...wastefulPatternScenarios,
-  ...operatorFidelityScenarios,
-  ...errorHandlingScenarios,
-  ...toolSelectionScenarios,
-  ...multiStepWorkflows,
-  ...parameterSelection,
-];
-
 export const scenarioGroups: Record<string, Scenario[]> = {
   "token-reuse": tokenReuseScenarios,
   "policy-enforcement": policyEnforcementScenarios,

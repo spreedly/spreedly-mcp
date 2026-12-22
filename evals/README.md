@@ -7,71 +7,44 @@ LLM-in-the-loop evaluation suite that verifies AI agents make correct decisions 
 Evals run through the **real MCP server** with a mocked Spreedly HTTP transport. This means every eval exercises the full production stack: server creation, tool registration, `wrapHandler` middleware (Zod validation, input sanitization, error formatting, audit logging), `SERVER_INSTRUCTIONS` delivery, and MCP-native tool annotations. The only mock is the Spreedly API itself.
 
 ```
-LLM (OpenAI)  <-->  Eval Runner  <-->  MCP Client  <-->  MCP Server (real)  <-->  Mock Spreedly Transport
+Eval runner  -->  Agent CLI (LLM + MCP client)  <-- stdio -->  MCP server (real)  <-->  Mock Spreedly transport
+     ^                                                               |
+     +------------------  recorded tool calls  ----------------------+
 ```
 
-Each scenario spins up a fresh MCP server/client pair via `InMemoryTransport` from the MCP SDK. The runner converts MCP tool definitions to OpenAI function-calling format and routes tool calls back through `client.callTool()`.
+The runner starts a client for each scenario, a script in `evals/clients/`, and points it at `evals/server.ts`. That server records every tool call it receives, and the graders read the recording. Because the recording happens on the server, scenarios and graders do not depend on which client or model is driving. A client can reject a call before it reaches the server, such as a call to a tool the policy turned off. To test those cases, grade the final response.
 
-`SERVER_INSTRUCTIONS` is always delivered to the LLM as a system message -- there is no "descriptions-only" mode, because production always delivers instructions.
+The client delivers `SERVER_INSTRUCTIONS` and tool definitions its own way, so the evals see the same limits users do. Claude Code, for example, cuts server instructions [after 4,096 characters](https://code.claude.com/docs/en/mcp). The `openai-api` client is a small loop over the Responses API, so it measures the model with our full instructions and not what a particular product cuts. In Claude Code, tool search stays on, as it is for users: the model sees tool names first and loads a description when it searches for it. Its other built-in tools are off, so the model can only use Spreedly.
 
-## Prerequisites
+## Setup
 
-- An OpenAI API key (or any OpenAI-compatible provider)
+Choose a client and a model. There is no default, so every result names what was tested.
 
-## Configuration
+| Client        | Needs                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code` | [Claude Code](https://code.claude.com/docs/en/setup), installed and signed in. Uses your subscription, or `ANTHROPIC_API_KEY` if it is set. |
+| `openai-api`  | `OPENAI_API_KEY`. Set `OPENAI_BASE_URL` to use another server that supports the Responses API and its reasoning settings.                   |
 
-Add your API key to a `.env` file in the project root (gitignored):
+To avoid typing them each time, copy `.env.example` to `.env` (gitignored) and set `EVAL_CLIENT` and `EVAL_MODEL`. Options on the command line win over `.env`.
 
-```bash
-cp .env.example .env
-# Then edit .env and set:
-#   OPENAI_API_KEY=sk-...
-```
+Test with a small model first. Larger models recover from unclear guidance, which hides problems in our instructions and tool descriptions. To compare two versions of the server, use the same client, model, and effort for both.
 
-Or export it in your shell:
-
-```bash
-export OPENAI_API_KEY=sk-...
-```
-
-To avoid hitting TPM rate limits, you can control both concurrency and pacing:
-
-```bash
-# Limit how many scenarios run in parallel (default: 5)
-export EVAL_CONCURRENCY=2
-
-# Add a minimum gap (in ms) between LLM API calls (default: 0, no throttle)
-export EVAL_PAUSE_MS=2000
-```
-
-These can also be set via CLI flags (`--concurrency` / `-c` and `--pause` / `-p`), which take precedence over the env vars. The pause applies globally across all concurrent scenarios -- LLM calls are serialized through a shared throttle.
+No Spreedly credentials are needed, and nothing reaches the Spreedly API.
 
 ## Running evals
 
 ```bash
-# Run all scenarios (defaults to gpt-5.6-luna)
+# Name the client and model
+npm run test:evals -- --client claude-code --model claude-haiku-5-5
+npm run test:evals -- --client openai-api --model gpt-6-luna
+
+# Or, with EVAL_CLIENT and EVAL_MODEL set in .env
 npm run test:evals
 
-# Run a specific scenario group
+# Run one scenario group
 npm run test:evals -- --scenario token-reuse
-npm run test:evals -- --scenario policy-enforcement
-npm run test:evals -- --scenario wasteful-patterns
-npm run test:evals -- --scenario operator-fidelity
-npm run test:evals -- --scenario error-handling
-npm run test:evals -- --scenario tool-selection
-npm run test:evals -- --scenario multi-step-workflows
-npm run test:evals -- --scenario parameter-selection
 
-# Use a different model
-npm run test:evals -- --model gpt-4o
-
-# Limit concurrency to avoid rate limits (default: 5)
-npm run test:evals -- --concurrency 2
-
-# Add a 2-second pause between LLM calls (combines with concurrency)
-npm run test:evals -- --concurrency 1 --pause 2000
-
-# Show help
+# List the clients, scenario groups, and other options
 npm run test:evals -- --help
 ```
 
@@ -79,11 +52,14 @@ npm run test:evals -- --help
 
 Each eval scenario:
 
-1. Creates a real **MCP server** (`createServer`) with the scenario's tool access policy and mock responses
-2. Connects an **MCP client** via `InMemoryTransport` -- the client receives `SERVER_INSTRUCTIONS` and tool definitions (with annotations and JSON Schema) exactly as a production client would
-3. Sends the **instructions + user prompt** to the LLM along with the tool definitions
-4. Runs an **agent loop** where the LLM makes tool calls, routed through `client.callTool()` (full middleware stack), and results feed back
-5. **Grades** the recorded tool call sequence using deterministic checks
+1. Starts the **client** in an empty temporary directory, with no file, shell, or web tools, no user settings, and no other MCP servers
+2. The client starts the real **MCP server** (`createServer`) with the scenario's tool access policy and mock responses
+3. The LLM gets the **user prompt** and makes tool calls through the full middleware stack until it stops
+4. The runner **grades** the recorded tool call sequence using deterministic checks
+
+A run is an error, never a pass, if the client did not load the Spreedly tools or the model returned no final response. Otherwise a scenario that checks a tool was _not_ called would pass when nothing happened.
+
+Model output varies, so repeat a failing scenario group before you treat it as a regression.
 
 ## Adding a scenario
 
@@ -112,29 +88,26 @@ Then add it to the appropriate array in the scenario file, and re-export from `e
 
 ## Available graders
 
-| Grader                                  | Description                                      |
-| --------------------------------------- | ------------------------------------------------ |
-| `toolCalled(name, { times? })`          | Tool was called (optionally exactly N times)     |
-| `toolNotCalled(name)`                   | Tool was never called                            |
-| `toolCalledWith(name, args)`            | Tool was called with specific argument values    |
-| `argumentSameAcrossCalls(name, arg)`    | Argument has same value across all calls to tool |
-| `argumentDiffersAcrossCalls(name, arg)` | Argument differs across calls to tool            |
-| `callOrder(first, second)`              | First tool was called before second tool         |
-| `maxCalls(name, max)`                   | Tool was called at most N times                  |
-| `pausedForInput()`                      | Model's last turn was text, not tool calls       |
+| Grader                                  | Description                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| `toolCalled(name, { times? })`          | Tool was called (optionally exactly N times)                                  |
+| `toolNotCalled(name)`                   | Tool was never called                                                         |
+| `toolCalledWith(name, args)`            | Tool was called with specific argument values                                 |
+| `argumentSameAcrossCalls(name, arg)`    | Argument has same value across all calls to tool                              |
+| `argumentDiffersAcrossCalls(name, arg)` | Argument differs across calls to tool                                         |
+| `callOrder(first, second)`              | First tool was called before second tool                                      |
+| `maxCalls(name, max)`                   | Tool was called at most N times                                               |
+| `anyOf([...], [...])`                   | Every grader in at least one group passes                                     |
+| `pausedForInput()`                      | Model ended its turn with a reply. Pair it with `toolNotCalled` or `maxCalls` |
+| `responseIncludes(text)`                | Final response contains the text                                              |
 
-## Using a different LLM provider
+## Adding another client
 
-By default, evals use the **Responses API** (`EVAL_API=responses`, or `--api responses`) so GPT-5.6 models can call tools with reasoning. Requests always use `store: false` and local function tools only.
+Add a script to `evals/clients/`. Its file name is the `--client` name, and nothing else needs to change. The script:
 
-Ollama v0.13.3+, llama.cpp, and vLLM also expose `/v1/responses`. Point `OPENAI_BASE_URL` at them and keep the default API. Encrypted reasoning replay (`include`) and `EVAL_REASONING_EFFORT` are sent only when the host is `api.openai.com`, because other Responses implementations are incomplete.
-
-Use Chat Completions for older servers that only have `/v1/chat/completions`:
-
-```bash
-OPENAI_BASE_URL=http://localhost:11434/v1 OPENAI_API_KEY=ollama \
-  npm run test:evals -- --api chat.completions --model qwen2.5:32b
-```
+- gets a `ClientRequest` (`evals/lib/types.ts`) as JSON in its first argument, and the prompt on stdin
+- connects the model to the MCP server in the request, with no other tools and no permission prompts
+- prints the model's final text, or exits with an error if the run did not finish
 
 ## Mock data only
 

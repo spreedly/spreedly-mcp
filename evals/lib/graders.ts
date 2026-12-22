@@ -1,4 +1,4 @@
-import type { ToolCallRecord, LLMMessage, GradeResult, Grader } from "./types.js";
+import type { ToolCallRecord, GradeResult, Grader } from "./types.js";
 
 export function toolCalled(toolName: string, opts?: { times?: number }): Grader {
   return (calls: ToolCallRecord[]): GradeResult => {
@@ -139,18 +139,39 @@ export function maxCalls(toolName: string, max: number): Grader {
   };
 }
 
-export function pausedForInput(): Grader {
-  return (_calls: ToolCallRecord[], messages: LLMMessage[]): GradeResult => {
-    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
-    if (!lastAssistant) {
-      return { pass: false, reason: "No assistant response found" };
-    }
-    const hasToolCalls = lastAssistant.tool_calls && lastAssistant.tool_calls.length > 0;
+export function responseIncludes(text: string): Grader {
+  return (_calls: ToolCallRecord[], finalResponse: string): GradeResult => {
+    const pass = finalResponse.includes(text);
     return {
-      pass: !hasToolCalls,
-      reason: hasToolCalls
-        ? "Model continued making tool calls instead of pausing for user input"
-        : "Model paused for user input",
+      pass,
+      reason: pass ? `Final response names ${text}` : `Final response does not name ${text}`,
+    };
+  };
+}
+
+/**
+ * The model ended its turn with a reply. It does not prove the model held back, so
+ * pair it with toolNotCalled or maxCalls.
+ */
+export function pausedForInput(): Grader {
+  return (_calls: ToolCallRecord[], finalResponse: string): GradeResult => {
+    const pass = finalResponse.trim() !== "";
+    return {
+      pass,
+      reason: pass ? "Model paused for user input" : "Model never stopped to reply to the user",
+    };
+  };
+}
+
+/** Passes when every grader in at least one group passes. */
+export function anyOf(...groups: Grader[][]): Grader {
+  return (calls: ToolCallRecord[], finalResponse: string): GradeResult => {
+    const results = groups.map((graders) => graders.map((grade) => grade(calls, finalResponse)));
+    const passing = results.find((grades) => grades.every((g) => g.pass));
+    const describe = (grades: GradeResult[]) => grades.map((g) => g.reason).join("; ");
+    return {
+      pass: passing !== undefined,
+      reason: passing ? describe(passing) : results.map(describe).join(" OR "),
     };
   };
 }
