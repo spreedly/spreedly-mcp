@@ -43,14 +43,12 @@ export function wrapHandler<TParams extends Record<string, unknown>>(
       const result = await handler(validated, { ...ctx, transport: tracked });
 
       const httpCtx = getHttpContext();
-      const durationMs = Date.now() - startTime;
 
       if (audit) emitAuditEvent(toolName, ctx.environmentKey, startTime, undefined, httpCtx);
 
-      return toToolResult(result, httpCtx, durationMs);
+      return toToolResult(result, httpCtx, startTime);
     } catch (error) {
       const httpCtx = getHttpContext();
-      const durationMs = Date.now() - startTime;
 
       if (error instanceof SpreedlyError) {
         if (!httpCtx.requestId && error.requestId) httpCtx.requestId = error.requestId;
@@ -60,7 +58,7 @@ export function wrapHandler<TParams extends Record<string, unknown>>(
       if (audit) emitAuditEvent(toolName, ctx.environmentKey, startTime, error, httpCtx);
 
       const errorObj = buildErrorObject(error, errorParser);
-      return toToolResult(errorObj, httpCtx, durationMs, true);
+      return toToolResult(errorObj, httpCtx, startTime, true);
     }
   };
 }
@@ -99,10 +97,11 @@ function withHttpTracking(transport: SpreedlyTransport) {
 function toToolResult(
   payload: unknown,
   httpCtx: { requestId?: string | undefined; httpStatusCode?: number | undefined },
-  durationMs: number,
+  startTime: number,
   isError?: boolean,
 ): McpToolResult {
-  const metadata: Record<string, unknown> = { durationMs };
+  const metadata: Record<string, unknown> = { durationMs: Date.now() - startTime };
+  if (isError) metadata.startedAt = new Date(startTime).toISOString();
   if (httpCtx.httpStatusCode !== undefined) metadata.httpStatusCode = httpCtx.httpStatusCode;
   if (httpCtx.requestId) metadata.requestId = httpCtx.requestId;
 

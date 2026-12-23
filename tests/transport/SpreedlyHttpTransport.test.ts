@@ -320,6 +320,28 @@ describe("SpreedlyHttpTransport", () => {
     }
   });
 
+  it("waits 64 seconds for an answer", async () => {
+    vi.useFakeTimers();
+    globalThis.fetch = vi.fn(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    const settled = vi.fn();
+    createTransport(FAKE_ENV_KEY, FAKE_ACCESS_SECRET)
+      .request("POST", "/purchase.json")
+      .catch((e: SpreedlyError) => settled(e.errorType));
+
+    await vi.advanceTimersByTimeAsync(63_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledWith("timeout");
+    vi.useRealTimers();
+  });
+
   const reply = (status: number, body: string) => async () =>
     new Response(body, { status, headers: { "content-type": "application/json" } });
 
@@ -342,7 +364,8 @@ describe("SpreedlyHttpTransport", () => {
   ])("says the request may have gone through after %s", async (_name, fetchMock) => {
     const message = await purchaseError(fetchMock);
     expect(message).toContain("may have gone through");
-    expect(message).toContain('check the transaction list, newest first (order "desc")');
+    expect(message).toContain('newest first (order "desc")');
+    expect(message).toContain("page back with since_token until they are older than startedAt");
     expect(message).toContain("Retry or use a fallback only if the list shows it failed");
   });
 
@@ -374,8 +397,8 @@ describe("SpreedlyHttpTransport", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("error");
   });
 
-  it("tells the agent to stop after a 429", async () => {
-    expect(await purchaseError(reply(429, "{}"))).toContain("Report this and stop");
+  it.each([401, 429])("tells the agent to stop after a %i", async (status) => {
+    expect(await purchaseError(reply(status, "{}"))).toContain("Report this and stop");
   });
 
   it("credentials are not exposed on the transport object", () => {
