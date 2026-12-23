@@ -82,11 +82,11 @@ Three test layers, each with a distinct role:
 
 - **Unit tests** (`tests/domains/`, `tests/security/`): Vitest tests with mocked HTTP transport. Test individual tool handlers, schemas, middleware, and policy logic in isolation. No credentials needed. Run with `npm test`.
 - **MCP integration tests** (`tests/integration/`): Vitest tests that spin up a real `McpServer` + `Client` via `InMemoryTransport` with a mocked Spreedly transport. Verify instructions delivery, tool listings, annotations, JSON Schema conversion, `callTool` through the full middleware stack, and error formatting. No credentials needed. Run with `npm test` (included in the standard suite). These provide code coverage for the full MCP server stack.
-- **Behavioral evals** (`evals/`): LLM-in-the-loop tests that verify agent decision-making through the same real MCP server stack. Require an OpenAI API key. Run with `npm run test:evals`.
+- **Behavioral evals** (`evals/`): LLM-in-the-loop tests that verify agent decision-making through the same real MCP server stack. They are for contributors: they run on your own machine against mocked Spreedly responses and are not in the npm package. Require Claude Code, installed and signed in, or an OpenAI API key. Run with `npm run test:evals -- --client <name> --model <model>`. While you work, run only the groups your change can affect. A pull request needs a full run ([which evals to run](evals/README.md#which-evals-to-run)).
 
 ### MCP Test Harness
 
-`tests/helpers/mcp-harness.ts` provides `createMcpHarness(policy, mockResponses)` which creates a fully-wired MCP client/server pair connected via `InMemoryTransport`. The only mock is the Spreedly HTTP transport. Everything above it -- `createServer`, `wrapHandler`, Zod validation, `sanitizeParams`, error formatting, audit logging -- runs for real. Both integration tests and behavioral evals use this harness. Mock responses with `status >= 400` are routed through `mapHttpStatusToError`, matching the real transport's error path.
+`tests/helpers/mcp-harness.ts` provides `createMcpHarness(policy, mockResponses)` which creates a fully-wired MCP client/server pair connected via `InMemoryTransport`. The only mock is the Spreedly HTTP transport. Everything above it -- `createServer`, `wrapHandler`, Zod validation, `sanitizeParams`, error formatting, audit logging -- runs for real. Integration tests use this harness. Behavioral evals run the same server and mock transport over stdio (`evals/server.ts`). Mock responses with `status >= 400` are routed through `mapHttpStatusToError`, matching the real transport's error path.
 
 ### Debugging
 
@@ -94,18 +94,21 @@ Three test layers, each with a distinct role:
 
 ### Eval Architecture
 
-- `evals/lib/providers.ts` -- Responses API by default (`EVAL_API` / `--api`); Chat Completions when opted in. `store: false` always; encrypted reasoning + effort only on `api.openai.com`
-- `evals/lib/types.ts` -- `Scenario` interface (`systemPrompt` is optional; `SERVER_INSTRUCTIONS` always comes from the server)
-- `evals/lib/runner.ts` -- creates an MCP harness per scenario, gets tools via `client.listTools()`, routes calls via `client.callTool()`
-- `evals/lib/graders.ts` -- assertion functions (`toolCalled`, `toolCalledWith`, `maxCalls`, `pausedForInput`, etc.)
-- `evals/scenarios/` -- scenario groups: `token-reuse`, `policy-enforcement`, `wasteful-patterns`, `operator-fidelity`
+- `evals/run.ts` -- command line entry point and results output
+- `evals/server.ts` -- the real MCP server over stdio with one scenario's mock responses. Records `tools/list` and every `tools/call`
+- `evals/clients/` -- one script per client (`claude-code`, `openai-api`). The file name is the `--client` name, and only these files know about a vendor
+- `evals/lib/runner.ts` -- runs the client against the server for each scenario, then grades the recording. A run where the client never loaded the tools, or returned nothing, is an error and never a pass
+- `evals/lib/types.ts` -- `Scenario` and `ClientRequest` interfaces
+- `evals/lib/graders.ts` -- assertion functions (`toolCalled`, `toolCalledWith`, `maxCalls`, `responseIncludes`, etc.)
+- `evals/scenarios/` -- scenario groups, listed in `index.ts`
 
-Evals test the actual MCP server end-to-end: the LLM receives `SERVER_INSTRUCTIONS`, real tool definitions (with annotations), and tool call responses go through the full middleware stack.
+Evals test the actual MCP server end to end, through a real client: the client decides how `SERVER_INSTRUCTIONS` and tool definitions reach the LLM, and tool responses go through the full middleware stack. The repo has no LLM SDK dependency.
 
 ## Important Conventions
 
+- **Evals keep behavior the same from release to release.** Add checks and scenarios freely. Removing or loosening a check, or rewording a prompt, needs its own reason in the PR.
 - **Descriptions are the primary behavioral guardrail.** When an agent must not alter financial parameters, that guidance goes in the tool's description -- not in AGENTS.md, not in category guidance.
 - **Annotations are per-tool.** Different tools in the same category can have different annotation values (e.g., `_verify` is not destructive, `_purchase` is). See the "Tool annotations" section above for the decision framework.
 - **Never put behavioral guidance in CATEGORY_GUIDANCE.** Categories are for access control (enabling/disabling tool groups). The text appended by `getToolDescription` is only a toggle tag.
-- **SERVER_INSTRUCTIONS is for consuming agents.** Changes to `src/instructions.ts` affect every agent that connects to this MCP server. Run evals (`npm run test:evals`) after modifying it.
+- **SERVER_INSTRUCTIONS is for consuming agents.** Changes to `src/instructions.ts` affect every agent that connects to this MCP server. Run the evals ([evals/README.md](evals/README.md)) after modifying it.
 - **This file (AGENTS.md) is for coding agents.** It should contain project structure, conventions, and development guidance -- not payment processing workflows.

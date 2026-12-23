@@ -1,29 +1,34 @@
-import { createMcpHarness, type McpHarness } from "../../tests/helpers/mcp-harness.js";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { readRecording } from "./recording.js";
 import type {
+  ClientRequest,
+  Driver,
   Scenario,
-  ToolCallRecord,
   ScenarioResult,
   EvalGroupResult,
   EvalResult,
-  LLMProvider,
-  LLMMessage,
-  LLMToolDef,
 } from "./types.js";
 
+const SCENARIO_TIMEOUT_MS = 180_000;
 const MAX_TURNS = 20;
-const DEFAULT_CONCURRENCY = 5;
+const TSX = ["--import", import.meta.resolve("tsx")];
+const SERVER_ENTRY = fileURLToPath(new URL("../server.ts", import.meta.url));
 
 async function runWithConcurrency<T>(
   tasks: Array<() => Promise<T>>,
   concurrency: number,
 ): Promise<T[]> {
-  const results: T[] = new Array(tasks.length);
+  const results: T[] = [];
   let nextIndex = 0;
 
   async function worker(): Promise<void> {
     while (nextIndex < tasks.length) {
       const idx = nextIndex++;
-      results[idx] = await tasks[idx]();
+      results[idx] = await tasks[idx]!();
     }
   }
 
@@ -32,131 +37,80 @@ async function runWithConcurrency<T>(
   return results;
 }
 
-interface McpTool {
-  name: string;
-  description?: string;
-  inputSchema: { type: "object"; properties?: Record<string, object>; required?: string[] };
-  annotations?: Record<string, unknown>;
+export function runClient(
+  client: string,
+  request: ClientRequest,
+  prompt: string,
+  cwd: string = process.cwd(),
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const args = [...TSX, client, JSON.stringify(request)];
+    const child = spawn(process.execPath, args, { cwd, timeout: SCENARIO_TIMEOUT_MS });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => (stdout += chunk));
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    // The client can exit before it reads the prompt. The close handler reports that.
+    child.stdin.on("error", () => {});
+    child.on("error", reject);
+    child.on("close", (code, signal) => {
+      if (code === 0) return resolve(stdout);
+      const output = (stderr || stdout).trim().slice(0, 1000);
+      reject(new Error(`${basename(client)} exited with ${signal ?? `code ${code}`}: ${output}`));
+    });
+    child.stdin.end(prompt);
+  });
 }
 
-function mcpToolsToLLMFormat(tools: McpTool[]): LLMToolDef[] {
-  return tools.map((tool) => ({
-    type: "function",
-    function: {
-      name: tool.name,
-      description: tool.description ?? "",
-      parameters: tool.inputSchema,
-    },
-  }));
-}
-
-function extractCallToolText(result: Record<string, unknown>): string {
-  if ("content" in result && Array.isArray(result.content)) {
-    const texts = (result.content as Array<{ type?: string; text?: string }>)
-      .filter((c) => c.type === "text")
-      .map((c) => c.text ?? "");
-    return texts.join("\n");
-  }
-  return JSON.stringify(result);
+/** A run where nothing happened would pass every toolNotCalled grader. */
+function assertSomethingHappened(toolsListed: boolean, finalResponse: string): void {
+  if (!toolsListed) throw new Error("The client never loaded the Spreedly tools");
+  if (!finalResponse.trim()) throw new Error("The model returned no final response");
 }
 
 export async function runScenario(
   scenario: Scenario,
-  provider: LLMProvider,
   group: string,
+  { client, model, effort }: Driver,
 ): Promise<ScenarioResult> {
-  let harness: McpHarness | undefined;
+  const tempDir = await mkdtemp(join(tmpdir(), "spreedly-mcp-eval-"));
+  const workDir = await mkdtemp(join(tempDir, "work-"));
+  const recordingFile = join(tempDir, "recording.jsonl");
   try {
-    harness = await createMcpHarness(scenario.policy, scenario.mockResponses);
+    const request = {
+      server: {
+        command: process.execPath,
+        args: [...TSX, SERVER_ENTRY, group, scenario.name, recordingFile],
+      },
+      model,
+      effort,
+      maxTurns: MAX_TURNS,
+      systemPrompt: scenario.systemPrompt,
+    };
+    const prompt = scenario.messages.map((m) => m.content).join("\n\n");
+    const finalResponse = await runClient(client, request, prompt, workDir);
+    const { toolsListed, toolCalls } = readRecording(recordingFile);
 
-    const instructions = harness.client.getInstructions();
-    const { tools } = await harness.client.listTools();
-    const llmTools = mcpToolsToLLMFormat(tools as McpTool[]);
-    const enabledToolNames = new Set(tools.map((t) => t.name));
+    assertSomethingHappened(toolsListed, finalResponse);
 
-    const toolCalls: ToolCallRecord[] = [];
-    let finalResponse: string | undefined;
-
-    const messages: LLMMessage[] = [];
-    if (instructions) {
-      messages.push({ role: "system", content: instructions });
-    }
-    if (scenario.systemPrompt) {
-      messages.push({ role: "system", content: scenario.systemPrompt });
-    }
-    messages.push(
-      ...scenario.messages.map((m) => ({
-        role: "user" as const,
-        content: m.content,
-      })),
-    );
-
-    for (let turn = 0; turn < MAX_TURNS; turn++) {
-      const response = await provider.chat(messages, llmTools);
-
-      messages.push(response);
-
-      if (!response.tool_calls || response.tool_calls.length === 0) {
-        finalResponse = response.content || undefined;
-        break;
-      }
-
-      for (const tc of response.tool_calls) {
-        let args: Record<string, unknown>;
-        try {
-          args = JSON.parse(tc.function.arguments);
-        } catch {
-          args = {};
-        }
-
-        toolCalls.push({ tool: tc.function.name, arguments: args });
-
-        let resultText: string;
-        if (enabledToolNames.has(tc.function.name)) {
-          try {
-            const callResult = await harness.client.callTool({
-              name: tc.function.name,
-              arguments: args,
-            });
-            resultText = extractCallToolText(callResult as Record<string, unknown>);
-          } catch (err) {
-            resultText = JSON.stringify({ error: String(err) });
-          }
-        } else {
-          resultText = JSON.stringify({
-            error: `Tool ${tc.function.name} is not available. Check your tool access policy.`,
-          });
-        }
-
-        messages.push({
-          role: "tool",
-          content: resultText,
-          tool_call_id: tc.id,
-        });
-      }
-    }
-
-    const grades = scenario.graders.map((grader) => grader(toolCalls, messages));
-    const passed = grades.every((g) => g.pass);
-
+    const grades = scenario.graders.map((grader) => grader(toolCalls, finalResponse));
     return {
       scenario: scenario.name,
       group,
       grades,
-      passed,
+      passed: grades.every((g) => g.pass),
       toolCalls,
       finalResponse,
     };
   } finally {
-    if (harness) await harness.close();
+    await rm(tempDir, { recursive: true, force: true });
   }
 }
 
 export async function runAllScenarios(
   groups: Record<string, Scenario[]>,
-  provider: LLMProvider,
-  model: string,
-  concurrency: number = DEFAULT_CONCURRENCY,
+  driver: Driver,
+  concurrency: number,
 ): Promise<EvalResult> {
   const totalScenarios = Object.values(groups).reduce((n, s) => n + s.length, 0);
   console.error(`  Running ${totalScenarios} scenarios (concurrency: ${concurrency})...\n`);
@@ -166,7 +120,7 @@ export async function runAllScenarios(
   const tasks = groupEntries.flatMap(([groupName, scenarios]) =>
     scenarios.map((scenario) => async (): Promise<ScenarioResult> => {
       try {
-        const result = await runScenario(scenario, provider, groupName);
+        const result = await runScenario(scenario, groupName, driver);
         const status = result.passed ? "PASS" : "FAIL";
         console.error(`  ${status}: ${scenario.name}`);
         for (const grade of result.grades) {
@@ -175,11 +129,11 @@ export async function runAllScenarios(
         }
         return result;
       } catch (err) {
-        console.error(`  ERROR: ${scenario.name}: ${err}`);
+        console.error(`  ERROR: ${scenario.name}: ${String(err)}`);
         return {
           scenario: scenario.name,
           group: groupName,
-          grades: [{ pass: false, reason: `Runner error: ${err}` }],
+          grades: [{ pass: false, reason: `Runner error: ${String(err)}` }],
           passed: false,
           toolCalls: [],
         };
@@ -200,7 +154,7 @@ export async function runAllScenarios(
   });
 
   return {
-    model,
+    model: driver.model,
     groups: evalGroups,
     totalPassed: results.filter((r) => r.passed).length,
     totalFailed: results.filter((r) => !r.passed).length,

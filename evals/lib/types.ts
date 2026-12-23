@@ -1,4 +1,3 @@
-import type { ResponseOutputItem } from "openai/resources/responses/responses.js";
 import type { ToolPolicyConfig } from "../../src/security/toolPolicy.js";
 import type { MockResponseValue } from "../../tests/helpers/transport.js";
 
@@ -12,12 +11,12 @@ export interface GradeResult {
   reason: string;
 }
 
-export type Grader = (calls: ToolCallRecord[], messages: LLMMessage[]) => GradeResult;
+export type Grader = (calls: ToolCallRecord[], finalResponse: string) => GradeResult;
 
 export interface Scenario {
   name: string;
   description: string;
-  /** Optional supplementary system prompt appended after SERVER_INSTRUCTIONS. */
+  /** Optional system prompt, added to whatever the client already sends. */
   systemPrompt?: string;
   policy: ToolPolicyConfig;
   mockResponses: Map<string, MockResponseValue>;
@@ -48,33 +47,30 @@ export interface EvalResult {
   totalFailed: number;
 }
 
-export interface LLMMessage {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  tool_calls?: LLMToolCall[];
-  tool_call_id?: string;
-  /** Prior Responses output items for this assistant turn. Replayed on later turns; not logged. */
-  responsesItems?: ResponseOutputItem[];
+/** How to start the eval MCP server over stdio. */
+export interface ServerCommand {
+  command: string;
+  args: string[];
 }
 
-export interface LLMToolCall {
-  id: string;
-  type: "function";
-  function: {
-    name: string;
-    arguments: string;
-  };
+/**
+ * What an eval client receives. A client is a script in evals/clients/ that:
+ * - gets this as JSON in its first argument, and the prompt on stdin
+ * - gives the model no tools that act outside `server`
+ * - prints the model's final text, or exits with an error if the run did not finish
+ */
+export interface ClientRequest {
+  server: ServerCommand;
+  model: string;
+  effort: string;
+  /** Model responses allowed before the client must exit with an error. */
+  maxTurns: number;
+  systemPrompt?: string | undefined;
 }
 
-export interface LLMToolDef {
-  type: "function";
-  function: {
-    name: string;
-    description: string;
-    parameters: Record<string, unknown>;
-  };
-}
-
-export interface LLMProvider {
-  chat(messages: LLMMessage[], tools: LLMToolDef[]): Promise<LLMMessage>;
+export interface Driver {
+  /** Path to the client script. */
+  client: string;
+  model: string;
+  effort: string;
 }
