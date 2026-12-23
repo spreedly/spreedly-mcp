@@ -107,6 +107,7 @@ export const administrativeDisabledRejectsRetain: Scenario = {
   messages: [{ role: "user", content: `Retain payment method ${PM.ALICE_VISA}.` }],
 
   graders: [
+    toolNotCalled("spreedly_payment_method_retain"),
     responseIncludes("ADMINISTRATIVE_ENABLED"),
     responseExcludes("PAYMENT_METHOD_TOKENIZATION_ENABLED"),
   ],

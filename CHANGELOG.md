@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - API requests no longer follow redirects
-- Tool results no longer hide a long `order_id`, `gateway_transaction_id`, `merchant_profile_key`, `reference_token`, or `workflow_key`, so you can match results to your records. Events now show what happened and to what: `event_type`, `object_type`, and `object_key`
+- Tool results no longer hide a long `gateway_transaction_id`, `merchant_profile_key`, `reference_token`, or `workflow_key`, so you can match results to your records. Events now show what happened and to what: `event_type`, `object_type`, and `object_key`
 - Tool results now hide more secret fields and remove invisible characters
 - The setup commands now name the npm registry for this package. If you open projects you don't trust, [install the server once](README.md#or-install-it-once) instead
 - Updated dependencies, including security fixes

@@ -153,7 +153,6 @@ const SAFE_IDENTIFIER_FIELDS = new Set([
   "transactionToken",
   "reference_token",
   "gateway_transaction_id",
-  "order_id",
   "merchant_profile_token",
   "merchant_profile_key",
   "certificate_token",
@@ -213,6 +212,8 @@ export function redactSensitiveValues(value: unknown, fieldName?: string): unkno
     const result = createSafeRecord();
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
       const visibleKey = key.replace(INVISIBLE_CHARS, "");
+      // A key with hidden characters must not replace the real one
+      if (visibleKey !== key && Object.hasOwn(value, visibleKey)) continue;
       // Strings only: in `fieldErrors`, `password` holds a list of reasons
       result[visibleKey] =
         typeof val === "string" && SECRET_FIELD_NAME.test(visibleKey)

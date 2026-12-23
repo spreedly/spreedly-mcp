@@ -363,7 +363,6 @@ describe("redactSensitiveValues", () => {
 
   it.each([
     "gateway_transaction_id",
-    "order_id",
     "merchant_profile_key",
     "reference_token",
     "workflow_key",
@@ -373,6 +372,20 @@ describe("redactSensitiveValues", () => {
   ])("preserves a long %s", (field) => {
     const result = { [field]: "SYNTHETIC0REFERENCE00000001" };
     expect(redactSensitiveValues(result)).toEqual(result);
+  });
+
+  it.each(["Bearer synthetic.value", "Basic c3ludGhldGlj"])(
+    "redacts an order_id of %s",
+    (value) => {
+      expect(redactSensitiveValues({ order_id: value })).toEqual({ order_id: "[REDACTED]" });
+    },
+  );
+
+  it.each([
+    ["after", { order_id: "real", "order_id\u200B": "hidden" }],
+    ["before", { "order_id\u200B": "hidden", order_id: "real" }],
+  ])("keeps the real key when one with hidden characters comes %s it", (_order, metadata) => {
+    expect(redactSensitiveValues(metadata)).toEqual({ order_id: "real" });
   });
 
   it("does not preserve values for non-allowlisted key fields", () => {
