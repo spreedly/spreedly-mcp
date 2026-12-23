@@ -9,7 +9,9 @@ export const ListTransactionsSchema = z.strictObject({
   count: z
     .string()
     .optional()
-    .describe("Number of transactions to return. Default 20, maximum 100"),
+    .describe(
+      "Number of transactions to return. Default 20, maximum 100. Each can be 4,000 characters or more, so ask only for what you need",
+    ),
   since_token: sinceToken(),
   order: SortOrderSchema,
 });
