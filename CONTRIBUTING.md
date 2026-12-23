@@ -217,7 +217,7 @@ Mock responses with `status >= 400` are automatically routed through `mapHttpSta
 2. Create a feature branch from `main`
 3. Write tests for your changes
 4. Ensure all checks pass: `npm test && npm run typecheck && npm run lint`
-5. If your change affects agent behavior (tool descriptions, `src/instructions.ts`, schemas, policies), run the evals ([evals/README.md](evals/README.md)) and confirm they pass
+5. If your change affects agent behavior (tool descriptions, error messages, `src/instructions.ts`, schemas, policies), run the full eval suite and put the results in the description ([which evals to run](evals/README.md#which-evals-to-run))
 6. Submit a pull request with a clear description of the change
 
 ## Project Structure
