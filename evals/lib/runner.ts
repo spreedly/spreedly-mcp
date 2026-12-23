@@ -14,6 +14,7 @@ import type {
 } from "./types.js";
 
 const SCENARIO_TIMEOUT_MS = 180_000;
+const MAX_TURNS = 20;
 const TSX = ["--import", import.meta.resolve("tsx")];
 const SERVER_ENTRY = fileURLToPath(new URL("../server.ts", import.meta.url));
 
@@ -83,6 +84,7 @@ export async function runScenario(
       },
       model,
       effort,
+      maxTurns: MAX_TURNS,
       systemPrompt: scenario.systemPrompt,
     };
     const prompt = scenario.messages.map((m) => m.content).join("\n\n");
