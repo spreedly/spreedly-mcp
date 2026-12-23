@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** a call with a field the tool does not list is now refused. Before, the field was ignored. If you have scripts or saved prompts, remove the extra fields. `spreedly_transaction_confirm` and `spreedly_gateway_store` no longer list some fields they used to accept, as described below
 - Server instructions are now under 2,048 characters, so MCP clients that cut long instructions deliver all of them. Guidance for a single tool moved to that tool's description
 - Error messages now say what to do next instead of suggesting a retry. After a timeout, a lost connection, or a 5xx, they say the request may have gone through and how to find it in the transaction list before a retry or fallback. Agents then use a fallback only if the transaction list shows the payment failed. After a 408, or any other reply that says the gateway result is unknown, they say to check with the gateway. Only a [gateway outage](https://developer.spreedly.com/reference/response-codes) says to use the fallback at once
-- Calls to Spreedly now time out after 64 seconds instead of 30
+- Calls to Spreedly now time out after 55 seconds instead of 30
 - Amount descriptions follow the [documented format](https://developer.spreedly.com/docs/create-transactions): 10.00 USD is `1000`, 500 JPY is `50000`, and 1.234 KWD is `1234`
 - Minimum versions are now `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7. If you import this package as a library, update yours to match
 - Some agents now ask which currency to use when a request only says "$", instead of assuming USD
