@@ -144,7 +144,7 @@ describe("paymentMethods schema constraints", () => {
   });
 
   describe("RecachePaymentMethodSchema", () => {
-    it("rejects payment method recache without ", () => {
+    it("rejects payment method recache without a payment method", () => {
       const result = RecachePaymentMethodSchema.safeParse({
         payment_method_token: "PM_Token",
         payment_method: {

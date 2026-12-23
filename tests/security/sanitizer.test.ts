@@ -197,7 +197,7 @@ describe("sanitizeParams", () => {
     expect(Object.getPrototypeOf(result)).toBeNull();
     expect(Object.prototype.hasOwnProperty.call(result, "__proto__")).toBe(true);
     expect((result.__proto__ as Record<string, unknown>).polluted).toBe("yes");
-    expect((result as Record<string, unknown>).polluted).toBeUndefined();
+    expect(result.polluted).toBeUndefined();
   });
 
   it("throws on injection attempt in object key", () => {
@@ -403,6 +403,6 @@ describe("redactSensitiveValues", () => {
     expect(Object.getPrototypeOf(result)).toBeNull();
     expect(Object.prototype.hasOwnProperty.call(result, "__proto__")).toBe(true);
     expect(protoValue.api_key).toBe("[REDACTED]");
-    expect((result as Record<string, unknown>).api_key).toBeUndefined();
+    expect(result.api_key).toBeUndefined();
   });
 });

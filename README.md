@@ -11,6 +11,8 @@ Published on npm as [`@spreedly/spreedly-mcp`](https://www.npmjs.com/package/@sp
 
 ## Quick Start
 
+Requires Node.js 22 or later.
+
 Add this to your MCP client configuration:
 
 ### Claude Desktop
@@ -76,7 +78,7 @@ Edit `.vscode/mcp.json`:
 2. Your **Environment Key** is shown on your environment's settings page
 3. Create or find an **Access Secret** under your environment's access secrets
 
-For details, see [Spreedly Credentials Documentation](https://docs.spreedly.com/basics/credentials/).
+For details, see [Spreedly Credentials Documentation](https://developer.spreedly.com/docs/create-environments-and-access-secrets).
 
 ## Tool Access Policy
 

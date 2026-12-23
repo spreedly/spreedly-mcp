@@ -8,7 +8,7 @@ import { mapHttpStatusToError, SpreedlyNotFoundError } from "../../src/transport
 export interface MockCall {
   method: string;
   path: string;
-  options?: RequestOptions;
+  options?: RequestOptions | undefined;
 }
 
 export interface MockResponseEntry {
@@ -77,9 +77,9 @@ function resolveWildcard(
   responses: Map<string, MockResponseValue>,
 ): MockResponseValue | undefined {
   const upperMethod = method.toUpperCase();
-  const basePath = path.split("?")[0];
+  const basePath = path.replace(/\?.*/, "");
   for (const [key, value] of responses.entries()) {
-    const [keyMethod, keyPath] = key.split(" ", 2);
+    const [keyMethod, keyPath] = key.split(" ", 2) as [string, string];
     if (keyMethod !== upperMethod) continue;
     if (keyPath.includes("*")) {
       const pattern = keyPath.replace(/\*/g, "[^/]+");

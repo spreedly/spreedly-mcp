@@ -4,9 +4,9 @@ Thank you for your interest in contributing! This guide covers how to set up a l
 
 ## Prerequisites
 
-- Node.js >= 18
-- npm
-- A Spreedly **test** environment with an environment key and access secret ([docs](https://docs.spreedly.com/basics/credentials/))
+- Node.js >= 22.18
+- npm 11.10 or later, which applies the 7-day wait for new package versions in `.npmrc`. Older versions, including the one that comes with Node 22, ignore it
+- A Spreedly **test** environment with an environment key and access secret ([docs](https://developer.spreedly.com/docs/create-environments-and-access-secrets))
 
 ## Getting Started
 
@@ -19,7 +19,7 @@ npm run build
 
 ## Running Locally with an MCP Client
 
-Before the package is published to npm, `npx @spreedly/spreedly-mcp@latest` won't work. Instead, point your MCP client at the locally built binary.
+To try local changes, point your MCP client at the locally built binary instead of the published package.
 
 ### 1. Build the project
 
@@ -32,7 +32,7 @@ This compiles `src/` into `dist/bin.js`, which is the MCP server entry point.
 Rebuild after every source change you want to test. For a faster feedback loop, you can keep a rebuild watcher running in a separate terminal:
 
 ```bash
-npx tsup --watch
+npx tsdown --watch
 ```
 
 ### 2. Configure your MCP client
@@ -146,7 +146,7 @@ If you accidentally commit credentials:
 npm test            # run all tests (uses mocks, no credentials needed)
 npm run test:watch  # re-run on file changes
 npm run typecheck   # type-check without emitting
-npm run lint        # lint with ESLint
+npm run lint        # lint with oxlint
 ```
 
 Tests use Vitest with mocked HTTP transport, so they don't require Spreedly credentials and don't make real API calls.
@@ -240,4 +240,5 @@ Each domain folder contains:
 
 - `tools.ts` -- tool definitions (name, handler, schema)
 - `schemas.ts` -- Zod schemas for input validation
-- `descriptions.ts` -- static tool description strings
+
+Tool descriptions are in `src/security/descriptions.ts`.

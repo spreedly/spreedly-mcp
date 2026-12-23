@@ -129,7 +129,7 @@ describe("MCP tool listing", () => {
   it("returns exactly the always-enabled tools when all categories disabled", async () => {
     harness = await createMcpHarness(ALL_DISABLED);
     const { tools } = await harness.client.listTools();
-    const names = tools.map((t) => t.name).sort();
+    const names = tools.map((t) => t.name).toSorted();
     expect(names).toEqual(ALWAYS_ENABLED_TOOLS);
   });
 
@@ -139,8 +139,8 @@ describe("MCP tool listing", () => {
       transactionInitiationEnabled: true,
     });
     const { tools } = await harness.client.listTools();
-    const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual([...ALWAYS_ENABLED_TOOLS, ...TRANSACTION_INITIATION_TOOLS].sort());
+    const names = tools.map((t) => t.name).toSorted();
+    expect(names).toEqual([...ALWAYS_ENABLED_TOOLS, ...TRANSACTION_INITIATION_TOOLS].toSorted());
   });
 
   it("adds exactly the admin tools when administrativeEnabled", async () => {
@@ -149,8 +149,8 @@ describe("MCP tool listing", () => {
       administrativeEnabled: true,
     });
     const { tools } = await harness.client.listTools();
-    const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual([...ALWAYS_ENABLED_TOOLS, ...ADMINISTRATIVE_TOOLS].sort());
+    const names = tools.map((t) => t.name).toSorted();
+    expect(names).toEqual([...ALWAYS_ENABLED_TOOLS, ...ADMINISTRATIVE_TOOLS].toSorted());
   });
 
   it("adds exactly the tokenization tools when paymentMethodTokenizationEnabled", async () => {
@@ -159,21 +159,23 @@ describe("MCP tool listing", () => {
       paymentMethodTokenizationEnabled: true,
     });
     const { tools } = await harness.client.listTools();
-    const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual([...ALWAYS_ENABLED_TOOLS, ...PAYMENT_METHOD_TOKENIZATION_TOOLS].sort());
+    const names = tools.map((t) => t.name).toSorted();
+    expect(names).toEqual(
+      [...ALWAYS_ENABLED_TOOLS, ...PAYMENT_METHOD_TOKENIZATION_TOOLS].toSorted(),
+    );
   });
 
   it("returns exactly all tools when everything is enabled", async () => {
     harness = await createMcpHarness(ALL_ENABLED);
     const { tools } = await harness.client.listTools();
-    const names = tools.map((t) => t.name).sort();
+    const names = tools.map((t) => t.name).toSorted();
     expect(names).toEqual(
       [
         ...ALWAYS_ENABLED_TOOLS,
         ...TRANSACTION_INITIATION_TOOLS,
         ...ADMINISTRATIVE_TOOLS,
         ...PAYMENT_METHOD_TOKENIZATION_TOOLS,
-      ].sort(),
+      ].toSorted(),
     );
   });
 });

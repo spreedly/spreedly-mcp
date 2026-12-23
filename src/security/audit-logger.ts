@@ -57,7 +57,7 @@ export function emitAuditEvent(
   environmentKey: string,
   startTime: number,
   error?: unknown,
-  httpContext?: { requestId?: string; httpStatusCode?: number },
+  httpContext?: { requestId?: string | undefined; httpStatusCode?: number | undefined },
 ): void {
   try {
     const entry = buildAuditEntry(toolName, environmentKey, startTime, error, httpContext);
@@ -96,7 +96,7 @@ function buildAuditEntry(
   environmentKey: string,
   startTime: number,
   error?: unknown,
-  httpContext?: { requestId?: string; httpStatusCode?: number },
+  httpContext?: { requestId?: string | undefined; httpStatusCode?: number | undefined },
 ): AuditEntry {
   const entry: AuditEntry = {
     timestamp: new Date().toISOString(),

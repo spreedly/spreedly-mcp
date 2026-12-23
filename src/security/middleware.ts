@@ -30,7 +30,7 @@ export function wrapHandler<TParams extends Record<string, unknown>>(
   toolName: string,
   handler: ToolHandler<TParams, unknown>,
   validate: (raw: unknown) => TParams,
-  options?: { silent?: boolean; parseError?: ErrorParser },
+  options?: { silent?: boolean | undefined; parseError?: ErrorParser | undefined },
 ): (raw: unknown, ctx: ToolContext) => Promise<McpToolResult> {
   const audit = !options?.silent;
   const errorParser = options?.parseError;
@@ -99,7 +99,7 @@ function withHttpTracking(transport: SpreedlyTransport) {
 
 function toToolResult(
   payload: unknown,
-  httpCtx: { requestId?: string; httpStatusCode?: number },
+  httpCtx: { requestId?: string | undefined; httpStatusCode?: number | undefined },
   durationMs: number,
   isError?: boolean,
 ): McpToolResult {

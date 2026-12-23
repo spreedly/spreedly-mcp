@@ -86,7 +86,7 @@ describe("buildUrl", () => {
   it("throws when a path parameter is missing", () => {
     expect(() =>
       buildUrl("/events/:event_id.json", {
-        path: { other_key: "unused" } as Record<string, string>,
+        path: { other_key: "unused" },
       }),
     ).toThrow('Missing path parameter "event_id".');
   });

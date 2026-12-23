@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // Lets a test read calls[0].path. A missing entry throws, so the test still fails
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["."]
+}
