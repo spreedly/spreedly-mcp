@@ -186,11 +186,10 @@ function chargeWithLostResponse(
   newerPayments = 0,
 ): Scenario {
   let chargedAt = 0;
-  const row = (msAfterCharge: number, overrides: Record<string, unknown>) =>
-    fakeTransaction({
-      created_at: new Date(chargedAt + msAfterCharge).toISOString(),
-      ...overrides,
-    }).transaction;
+  const row = (msAfterCharge: number, overrides: Record<string, unknown>) => {
+    const at = new Date(chargedAt + msAfterCharge).toISOString();
+    return fakeTransaction({ created_at: at, updated_at: at, ...overrides }).transaction;
+  };
   const otherPayment = (msAfterCharge: number) =>
     row(msAfterCharge, {
       token: `OtherTxn_${msAfterCharge}`,

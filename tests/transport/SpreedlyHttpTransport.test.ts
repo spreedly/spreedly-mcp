@@ -367,6 +367,7 @@ describe("SpreedlyHttpTransport", () => {
     expect(message).toContain('newest first (order "desc")');
     expect(message).toContain("page back with since_token until they are older than startedAt");
     expect(message).toContain("Retry or use a fallback only if the list shows it failed");
+    expect(message).toContain("An empty list, or one without it, does not mean it failed");
   });
 
   it("sends the operator to the gateway after a 408", async () => {
