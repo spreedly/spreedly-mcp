@@ -90,7 +90,7 @@ Three test layers, each with a distinct role:
 
 - **Unit tests** (`tests/domains/`, `tests/security/`): Vitest tests with mocked HTTP transport. Test individual tool handlers, schemas, middleware, and policy logic in isolation. No credentials needed. Run with `npm test`.
 - **MCP integration tests** (`tests/integration/`): Vitest tests that spin up a real `McpServer` + `Client` via `InMemoryTransport` with a mocked Spreedly transport. Verify instructions delivery, tool listings, annotations, JSON Schema conversion, `callTool` through the full middleware stack, and error formatting. No credentials needed. Run with `npm test` (included in the standard suite). These provide code coverage for the full MCP server stack.
-- **Behavioral evals** (`evals/`): LLM-in-the-loop tests that verify agent decision-making through the same real MCP server stack. Require Claude Code, installed and signed in, or an OpenAI API key. Run with `npm run test:evals -- --client <name> --model <model>`.
+- **Behavioral evals** (`evals/`): LLM-in-the-loop tests that verify agent decision-making through the same real MCP server stack. They are for contributors: they run on your own machine against mocked Spreedly responses and are not in the npm package. Require Claude Code, installed and signed in, or an OpenAI API key. Run with `npm run test:evals -- --client <name> --model <model>`.
 
 ### MCP Test Harness
 
