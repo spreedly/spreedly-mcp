@@ -19,6 +19,7 @@ export const SERVER_INSTRUCTIONS = `Spreedly payments API: charge, authorize, ca
 - Never change the amount, currency or payment method to get past an error.
 - If the operator gave a fallback ("if it fails, try gateway X"), run it at once on that error, changing only what they named, unless the error tells you to check first or to stop.
 - Otherwise report the error and stop.
+- If a call that moves money gets no reply, check the transaction list before anything else.
 
 ## Choosing a tool
 - Use void to cancel an uncaptured authorization, credit to refund a captured payment. general_credit pays out with no earlier transaction.

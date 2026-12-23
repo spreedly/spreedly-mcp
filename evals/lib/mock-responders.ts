@@ -63,6 +63,21 @@ function transactionOp(transactionType: string, defaults: Overrides = {}): MockR
   };
 }
 
+/** Pages and filters like Spreedly does. `rows` returns newest first. */
+export function transactionList(rows: () => Overrides[]): MockResponseFn {
+  return (_method, path) => {
+    const query = new URL(path, "https://spreedly.example").searchParams;
+    const state = query.get("state");
+    const sorted = query.get("order") === "desc" ? rows() : rows().toReversed();
+    const start = sorted.findIndex((row) => row.token === query.get("since_token")) + 1;
+    const page = sorted
+      .slice(start)
+      .filter((row) => !state || row.state === state)
+      .slice(0, Number(query.get("count") ?? 20));
+    return { data: { transactions: page } };
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Successful echo responders
 //

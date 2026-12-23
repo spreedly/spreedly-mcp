@@ -6,7 +6,10 @@ export const ListTransactionsSchema = z.strictObject({
     .enum(["succeeded", "failed", "gateway_processing_failed", "gateway_processing_result_unknown"])
     .optional()
     .describe("Filter transactions by state"),
-  count: z.string().optional().describe("Number of transactions to return"),
+  count: z
+    .string()
+    .optional()
+    .describe("Number of transactions to return. Default 20, maximum 100"),
   since_token: sinceToken(),
   order: SortOrderSchema,
 });

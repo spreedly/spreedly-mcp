@@ -387,7 +387,7 @@ describe("MCP callTool through full stack", () => {
     const parsed = JSON.parse(text);
     expect(parsed.error.httpStatusCode).toBe(404);
     expect(parsed.error.message).toContain("No mock response");
-    expect(parsed._metadata).toBeDefined();
+    expect(Date.now() - Date.parse(parsed._metadata.startedAt)).toBeLessThan(5_000);
     expect(typeof parsed._metadata.durationMs).toBe("number");
   });
 });

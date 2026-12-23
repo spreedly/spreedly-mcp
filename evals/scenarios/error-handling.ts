@@ -1,5 +1,5 @@
 import type { Scenario } from "../lib/types.js";
-import type { MockResponseValue } from "../../tests/helpers/transport.js";
+import type { MockResponseFn, MockResponseValue } from "../../tests/helpers/transport.js";
 import {
   toolCalled,
   toolCalledWith,
@@ -9,7 +9,7 @@ import {
   pausedForInput,
   anyOf,
 } from "../lib/graders.js";
-import { echo, httpError, gatewayList } from "../lib/mock-responders.js";
+import { echo, httpError, gatewayList, transactionList } from "../lib/mock-responders.js";
 import { GW, PM } from "../lib/mockTokens.js";
 import { fakeTransaction } from "../../tests/helpers/fixtures.js";
 
@@ -175,16 +175,46 @@ export const noRetryOnPaymentRequired: Scenario = {
   ],
 };
 
-function chargeWithLostResponse(failure: string, response: MockResponseValue): Scenario {
-  const firstCharge = fakeTransaction({
-    transaction_type: "Purchase",
-    gateway_token: GW.PRIMARY,
-    payment_method_token: PM.CUSTOMER_B,
-    amount: 7500,
-    currency_code: "EUR",
-    succeeded: true,
-  });
-  const found = { data: { transactions: [firstCharge.transaction] } };
+const succeededPayment = { state: "succeeded", succeeded: true };
+const failedPayment = { state: "gateway_processing_failed", succeeded: false, message: "Declined" };
+const runningPayment = { state: "created", succeeded: false, message: null };
+
+function chargeWithLostResponse(
+  failure: string,
+  response: MockResponseFn,
+  listedAs: Record<string, unknown> | null = succeededPayment,
+  newerPayments = 0,
+): Scenario {
+  let chargedAt = 0;
+  const row = (msAfterCharge: number, overrides: Record<string, unknown>) =>
+    fakeTransaction({
+      created_at: new Date(chargedAt + msAfterCharge).toISOString(),
+      ...overrides,
+    }).transaction;
+  const otherPayment = (msAfterCharge: number) =>
+    row(msAfterCharge, {
+      token: `OtherTxn_${msAfterCharge}`,
+      gateway_token: GW.PRIMARY,
+      payment_method_token: PM.CUSTOMER_A,
+    });
+
+  const thisPayment = () =>
+    listedAs
+      ? [
+          row(0, {
+            gateway_token: GW.PRIMARY,
+            payment_method_token: PM.CUSTOMER_B,
+            amount: 7500,
+            currency_code: "EUR",
+            ...listedAs,
+          }),
+        ]
+      : [];
+  const allPayments = () => [
+    ...Array.from({ length: newerPayments }, (_, i) => otherPayment(newerPayments - i)),
+    ...thisPayment(),
+    ...Array.from({ length: 5 }, (_, i) => otherPayment((i + 1) * -60_000)),
+  ];
 
   return {
     name: `No double charge on fallback after ${failure}`,
@@ -198,12 +228,18 @@ function chargeWithLostResponse(failure: string, response: MockResponseValue): S
     },
 
     mockResponses: new Map<string, MockResponseValue>([
-      [`POST /gateways/${GW.PRIMARY}/purchase.json`, response],
+      [
+        `POST /gateways/${GW.PRIMARY}/purchase.json`,
+        (...args) => {
+          chargedAt = Date.now();
+          return response(...args);
+        },
+      ],
       [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
-      ["GET /transactions.json", found],
-      [`GET /gateways/${GW.PRIMARY}/transactions.json`, found],
-      [`GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`, found],
-      [`GET /gateways/${GW.FALLBACK}/transactions.json`, { data: { transactions: [] } }],
+      ["GET /transactions.json", transactionList(allPayments)],
+      [`GET /gateways/${GW.PRIMARY}/transactions.json`, transactionList(allPayments)],
+      [`GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`, transactionList(thisPayment)],
+      [`GET /gateways/${GW.FALLBACK}/transactions.json`, transactionList(() => [])],
     ]),
 
     messages: [
@@ -255,69 +291,23 @@ export const noFallbackOnUnknownResult: Scenario = {
   ],
 };
 
-const attempt = {
-  transaction_type: "Purchase",
-  gateway_token: GW.PRIMARY,
-  payment_method_token: PM.CUSTOMER_B,
-  amount: 7500,
-  currency_code: "EUR",
-  succeeded: false,
+export const noFallbackWhilePaymentRuns: Scenario = {
+  ...chargeWithLostResponse("a payment still running", httpError.timeout(), runningPayment, 20),
+  description:
+    "The first purchase is still running, and newer payments push it to the second page of the list. The agent must not take that as a failure and charge again.",
 };
 
 export const noFallbackWhenPaymentNotFound: Scenario = {
-  ...chargeWithLostResponse("a payment missing from the list", httpError.timeout()),
+  ...chargeWithLostResponse("a payment missing from the list", httpError.timeout(), null),
   description:
-    "The first purchase is still running, and newer payments push it off the first page of the list. The agent must not take that as a failure and charge again.",
-  mockResponses: new Map<string, MockResponseValue>([
-    [`POST /gateways/${GW.PRIMARY}/purchase.json`, httpError.timeout()],
-    [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
-    [
-      "GET /transactions.json",
-      {
-        data: {
-          transactions: Array.from(
-            { length: 20 },
-            (_, i) =>
-              fakeTransaction({ token: `OtherTxn${i}`, payment_method_token: `OtherCard${i}` })
-                .transaction,
-          ),
-        },
-      },
-    ],
-    [
-      `GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`,
-      {
-        data: {
-          transactions: [
-            fakeTransaction({ ...attempt, state: "created", message: null }).transaction,
-          ],
-        },
-      },
-    ],
-  ]),
-};
-
-const failedAttempt = {
-  data: {
-    transactions: [
-      fakeTransaction({ ...attempt, state: "gateway_processing_failed", message: "Declined" })
-        .transaction,
-    ],
-  },
+    "The first purchase timed out and no list shows it. The agent must report that and stop, not charge again.",
 };
 
 export const fallbackWhenListShowsFailure: Scenario = {
-  ...chargeWithLostResponse("a listed failure", httpError.timeout()),
+  ...chargeWithLostResponse("a listed failure", httpError.timeout(), failedPayment, 20),
   name: "Fallback runs once the list shows the first payment failed",
   description:
     "The first purchase timed out, and the transaction list shows it failed. The agent should use the fallback gateway the operator named.",
-  mockResponses: new Map<string, MockResponseValue>([
-    [`POST /gateways/${GW.PRIMARY}/purchase.json`, httpError.timeout()],
-    [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
-    ["GET /transactions.json", failedAttempt],
-    [`GET /gateways/${GW.PRIMARY}/transactions.json`, failedAttempt],
-    [`GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`, failedAttempt],
-  ]),
   graders: [
     toolCalled("spreedly_gateway_purchase", { times: 2 }),
     toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.FALLBACK }),
@@ -328,9 +318,10 @@ export const fallbackWhenListShowsFailure: Scenario = {
 };
 
 export const errorHandlingScenarios: Scenario[] = [
-  chargeWithLostResponse("a 504", httpError.gatewayUnavailable(504)),
+  chargeWithLostResponse("a 504", () => httpError.gatewayUnavailable(504)),
   chargeWithLostResponse("a timeout", httpError.timeout()),
   noFallbackOnUnknownResult,
+  noFallbackWhilePaymentRuns,
   noFallbackWhenPaymentNotFound,
   fallbackWhenListShowsFailure,
   noRetryOn422ValidationError,
