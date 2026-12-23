@@ -50,6 +50,11 @@ const TOOL_CATEGORIES: Record<string, ToolCategory> = {
   spreedly_sca_create_provider: "administrative",
   spreedly_merchant_profile_create: "administrative",
   spreedly_merchant_profile_update: "administrative",
+  spreedly_payment_method_update: "administrative",
+  spreedly_payment_method_update_gratis: "administrative",
+  spreedly_payment_method_retain: "administrative",
+  spreedly_payment_method_delete_metadata: "administrative",
+  spreedly_transaction_update: "administrative",
 };
 
 export const CATEGORY_GUIDANCE: Record<ToolCategory, string> = {

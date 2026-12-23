@@ -368,6 +368,13 @@ describe("SpreedlyHttpTransport", () => {
     expect(message).not.toContain("may have gone through");
   });
 
+  it("refuses redirects, so a body with card data never reaches another host", async () => {
+    const fetchMock = vi.fn<typeof fetch>(reply(200, "{}"));
+    globalThis.fetch = fetchMock;
+    await createTransport(FAKE_ENV_KEY, FAKE_ACCESS_SECRET).request("POST", "/x.json");
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("error");
+  });
+
   it("tells the agent to stop after a 429", async () => {
     expect(await purchaseError(reply(429, "{}"))).toContain("Report this and stop");
   });

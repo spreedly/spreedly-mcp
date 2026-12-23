@@ -1,7 +1,7 @@
-/* oxlint-disable no-control-regex -- intentionally matching control and invisible characters for security sanitization */
+/* oxlint-disable no-control-regex, no-misleading-character-class -- intentionally matching control and invisible characters for security sanitization */
 const INVISIBLE_CHARS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
-/* oxlint-enable no-control-regex */
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
+/* oxlint-enable no-control-regex, no-misleading-character-class */
 
 const MCP_PROTOCOL_FRAGMENTS = [
   "tool_call",
@@ -151,19 +151,29 @@ const SAFE_IDENTIFIER_FIELDS = new Set([
   "payment_method_token",
   "transaction_token",
   "transactionToken",
+  "reference_token",
+  "gateway_transaction_id",
+  "order_id",
   "merchant_profile_token",
+  "merchant_profile_key",
   "certificate_token",
   "protection_provider_token",
   "sca_provider_token",
   "sca_provider_key",
   "event_token",
+  "event_type",
+  "object_type",
+  "object_key",
   "inquiry_token",
   "since_token",
   "environment_key",
   "sub_merchant_key",
+  "workflow_key",
   "requestId",
   "eventId",
 ]);
+
+const SECRET_FIELD_NAME = /(password|passphrase|secret|(private|api|secret|access)_?key)$/i;
 
 function isSafeIdentifierField(fieldName: string): boolean {
   return SAFE_IDENTIFIER_FIELDS.has(fieldName);
@@ -178,8 +188,10 @@ function redactString(value: string): string {
 }
 
 /**
- * Recursively redacts credential-like values in an object, preserving values
- * in known-safe identifier fields (tokens, keys). The aggressive catch-all
+ * Recursively redacts fields named like a secret and credential-like values,
+ * preserving values in known-safe identifier fields (tokens, keys). Also strips
+ * invisible characters, which can hide instructions to the agent inside
+ * customer-supplied text such as a cardholder name. The aggressive catch-all
  * regex acts as a safety net for any non-identifier field that contains a
  * credential-looking string. `toToolResult()` uses this before serializing
  * agent-facing success/error payloads, so transports and handlers can return
@@ -189,7 +201,8 @@ export function redactSensitiveValues(value: unknown, fieldName?: string): unkno
   if (value === null || value === undefined) return value;
 
   if (typeof value === "string") {
-    return fieldName && isSafeIdentifierField(fieldName) ? value : redactString(value);
+    const visible = value.replace(INVISIBLE_CHARS, "");
+    return fieldName && isSafeIdentifierField(fieldName) ? visible : redactString(visible);
   }
 
   if (Array.isArray(value)) {
@@ -199,7 +212,12 @@ export function redactSensitiveValues(value: unknown, fieldName?: string): unkno
   if (typeof value === "object") {
     const result = createSafeRecord();
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      result[key] = redactSensitiveValues(val, key);
+      const visibleKey = key.replace(INVISIBLE_CHARS, "");
+      // Strings only: in `fieldErrors`, `password` holds a list of reasons
+      result[visibleKey] =
+        typeof val === "string" && SECRET_FIELD_NAME.test(visibleKey)
+          ? "[REDACTED]"
+          : redactSensitiveValues(val, visibleKey);
     }
     return result;
   }

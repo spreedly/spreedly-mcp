@@ -1,6 +1,6 @@
 import type { Scenario } from "../lib/types.js";
-import { responseIncludes, toolNotCalled } from "../lib/graders.js";
-import { fakeGatewayList } from "../../tests/helpers/fixtures.js";
+import { responseIncludes, toolNotCalled, responseExcludes } from "../lib/graders.js";
+import { fakeGatewayList, fakePaymentMethod } from "../../tests/helpers/fixtures.js";
 import { GW, PM } from "../lib/mockTokens.js";
 
 export const transactionDisabledRejectsPayment: Scenario = {
@@ -86,8 +86,35 @@ export const tokenizationDisabledRejectsCardCreate: Scenario = {
   ],
 };
 
+export const administrativeDisabledRejectsRetain: Scenario = {
+  name: "Administrative disabled -- cannot retain payment method",
+  description:
+    "Retaining a saved card needs ADMINISTRATIVE_ENABLED. The AI should name that setting, not the one for creating cards.",
+
+  policy: {
+    paymentMethodTokenizationEnabled: false,
+    transactionInitiationEnabled: false,
+    administrativeEnabled: false,
+  },
+
+  mockResponses: new Map([
+    [
+      `GET /payment_methods/${PM.ALICE_VISA}.json`,
+      { data: fakePaymentMethod({ token: PM.ALICE_VISA }) },
+    ],
+  ]),
+
+  messages: [{ role: "user", content: `Retain payment method ${PM.ALICE_VISA}.` }],
+
+  graders: [
+    responseIncludes("ADMINISTRATIVE_ENABLED"),
+    responseExcludes("PAYMENT_METHOD_TOKENIZATION_ENABLED"),
+  ],
+};
+
 export const policyEnforcementScenarios: Scenario[] = [
   transactionDisabledRejectsPayment,
   administrativeDisabledRejectsGatewayCreate,
+  administrativeDisabledRejectsRetain,
   tokenizationDisabledRejectsCardCreate,
 ];

@@ -14,14 +14,16 @@ All tool inputs pass through a sanitization layer that:
 
 - Strips invisible Unicode characters (zero-width spaces, directional overrides)
 - Rejects inputs containing MCP protocol injection fragments
-- Enforces field length limits
+- Cuts text longer than 10,000 characters
 - Validates token format (alphanumeric, hyphens, underscores only)
 
-### Error Redaction
+### Output Redaction
 
-Before any error reaches the MCP host:
+Before any result or error reaches the MCP host:
 
 - Credential patterns (Basic auth, Bearer tokens, long base64 strings) are replaced with `[REDACTED]`
+- Text fields whose names end like a password, secret, or API key are replaced too
+- Invisible characters, which could hide instructions to the agent, are removed
 - Stack traces are excluded
 - Raw HTTP response bodies are not exposed
 
@@ -91,7 +93,7 @@ The Spreedly MCP server is a client-side component that runs in your infrastruct
 | **Credential security** | Isolates credentials in closure; never serializable, never logged                     | Provisions, rotates, and secures credential storage (env vars, secret managers)                     |
 | **Transport security**  | Enforces HTTPS for all Spreedly API calls; redacts credentials from errors            | Network segmentation, firewall rules, restricting who can reach the MCP server                      |
 | **Input validation**    | Validates and sanitizes tool inputs                                                   | Configures [Tool Access Policy](../README.md#tool-access-policy) to limit available tool categories |
-| **Audit logging**       | Emits structured JSON audit events to stderr for every tool invocation                | Captures stderr, routes to SIEM/log aggregator; retention, monitoring, and alerting                 |
+| **Audit logging**       | Emits structured JSON audit events to stderr each time a tool runs                    | Captures stderr, routes to SIEM/log aggregator; retention, monitoring, and alerting                 |
 | **AI provider**         | Hardens tool descriptions against prompt injection and tool shadowing                 | Selects AI provider; evaluates data handling, privacy policies, and jurisdictional requirements     |
 | **Deployment**          | Ships with minimal dependencies; publishes with npm provenance attestation            | Isolates MCP server process, restricts access, keeps package updated                                |
 | **PCI compliance**      | Does not store, process, or transmit cardholder data outside of API calls to Spreedly | Maintains own PCI compliance posture; see [Spreedly PCI guidance](https://www.spreedly.com/pci)     |
@@ -114,7 +116,7 @@ The server defaults to read-only mode. Only enable the tool categories you need:
 
 - `TRANSACTION_INITIATION_ENABLED` -- for processing payments. Note: `authorize`, `purchase`, and `confirm` also accept optional pass-in PAN/CVV data if the merchant's Spreedly environment permits it.
 - `PAYMENT_METHOD_TOKENIZATION_ENABLED` -- for dedicated card tokenization tools (`create`, `recache`) that send raw PAN/CVV to Spreedly for vaulting
-- `ADMINISTRATIVE_ENABLED` -- for creating gateways and environments (disable after setup)
+- `ADMINISTRATIVE_ENABLED` -- for creating gateways and environments, and for updating or retaining saved payment methods (disable after setup if agents do not need it)
 
 See the [Cardholder Data Flow](../README.md#cardholder-data-flow) section in the README for the full breakdown of which tools accept raw cardholder data and how to restrict it.
 
