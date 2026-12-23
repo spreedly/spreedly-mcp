@@ -1,5 +1,5 @@
 export const OUTCOME_UNKNOWN =
-  'The request may have gone through. If it moves money, check the transaction list, newest first (order "desc"), before any retry or fallback.';
+  'The request may have gone through. If it moves money, check the transaction list, newest first (order "desc"). Retry or use a fallback only if the list shows it failed. If you cannot find it, or it shows any other state, report this and stop.';
 
 export const REQUEST_TIMED_OUT = `Request timed out. ${OUTCOME_UNKNOWN}`;
 
@@ -24,7 +24,7 @@ export class SpreedlyError extends Error {
 
 export class SpreedlyAuthError extends SpreedlyError {
   constructor(
-    message = "Authentication failed. Verify your SPREEDLY_ENVIRONMENT_KEY and SPREEDLY_ACCESS_SECRET are correct.",
+    message = "Authentication failed. Verify your SPREEDLY_ENVIRONMENT_KEY and SPREEDLY_ACCESS_SECRET are correct. Report this and stop.",
   ) {
     super(message, 401);
     this.name = "SpreedlyAuthError";
