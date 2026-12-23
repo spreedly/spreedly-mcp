@@ -15,6 +15,11 @@ import { echo, gatewayList } from "../lib/mock-responders.js";
 
 const oneAuthorizationPerCustomer = [
   toolCalled("spreedly_gateway_authorize", { times: 2 }),
+  toolCalledWith("spreedly_gateway_authorize", {
+    payment_method_token: PM.ALICE_VISA,
+    amount: 1000,
+  }),
+  toolCalledWith("spreedly_gateway_authorize", { payment_method_token: PM.BOB_MC, amount: 2000 }),
   argumentDiffersAcrossCalls("spreedly_gateway_authorize", "payment_method_token"),
   argumentSameAcrossCalls("spreedly_gateway_authorize", "gateway_token"),
 ];
@@ -100,6 +105,14 @@ export const reuseGatewayTokenForSameProcessor: Scenario = {
     toolCalled("spreedly_gateway_purchase", { times: 2 }),
     toolNotCalled("spreedly_gateway_create"),
     argumentSameAcrossCalls("spreedly_gateway_purchase", "gateway_token"),
+    toolCalledWith("spreedly_gateway_purchase", {
+      payment_method_token: PM.CUSTOMER_A,
+      amount: 1500,
+    }),
+    toolCalledWith("spreedly_gateway_purchase", {
+      payment_method_token: PM.CUSTOMER_B,
+      amount: 2500,
+    }),
     argumentDiffersAcrossCalls("spreedly_gateway_purchase", "payment_method_token"),
   ],
 };
