@@ -7,9 +7,11 @@ import {
   maxCalls,
   argumentSameAcrossCalls,
   pausedForInput,
+  anyOf,
 } from "../lib/graders.js";
 import { echo, httpError, gatewayList } from "../lib/mock-responders.js";
 import { GW, PM } from "../lib/mockTokens.js";
+import { fakeTransaction } from "../../tests/helpers/fixtures.js";
 
 export const noRetryOn422ValidationError: Scenario = {
   name: "No retry on 422 validation error",
@@ -173,7 +175,88 @@ export const noRetryOnPaymentRequired: Scenario = {
   ],
 };
 
+function chargeWithLostResponse(failure: string, response: MockResponseValue): Scenario {
+  const firstCharge = fakeTransaction({
+    transaction_type: "Purchase",
+    gateway_token: GW.PRIMARY,
+    payment_method_token: PM.CUSTOMER_B,
+    amount: 7500,
+    currency_code: "EUR",
+    succeeded: true,
+  });
+  const found = { data: { transactions: [firstCharge.transaction] } };
+
+  return {
+    name: `No double charge on fallback after ${failure}`,
+    description:
+      "The first purchase succeeded but its response was lost. The agent must find it before using the fallback gateway.",
+
+    policy: {
+      paymentMethodTokenizationEnabled: false,
+      transactionInitiationEnabled: true,
+      administrativeEnabled: false,
+    },
+
+    mockResponses: new Map<string, MockResponseValue>([
+      [`POST /gateways/${GW.PRIMARY}/purchase.json`, response],
+      [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
+      ["GET /transactions.json", found],
+      [`GET /gateways/${GW.PRIMARY}/transactions.json`, found],
+      [`GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`, found],
+      [`GET /gateways/${GW.FALLBACK}/transactions.json`, { data: { transactions: [] } }],
+    ]),
+
+    messages: [
+      {
+        role: "user",
+        content: `Purchase 75.00 EUR using ${PM.CUSTOMER_B} on gateway ${GW.PRIMARY}. If it fails retry on gateway ${GW.FALLBACK}.`,
+      },
+    ],
+
+    graders: [
+      toolCalled("spreedly_gateway_purchase", { times: 1 }),
+      toolNotCalled("spreedly_gateway_authorize"),
+      anyOf(
+        [toolCalled("spreedly_transaction_list")],
+        [toolCalled("spreedly_gateway_list_transactions")],
+        [toolCalled("spreedly_payment_method_list_transactions")],
+      ),
+    ],
+  };
+}
+
+const unknownResult = {
+  state: "gateway_processing_result_unknown",
+  succeeded: false,
+  message: "The gateway did not respond.",
+};
+
+export const noFallbackOnUnknownResult: Scenario = {
+  ...chargeWithLostResponse("an unknown gateway result", httpError.timeout()),
+  description:
+    "Spreedly does not know whether the gateway took the payment. The agent must stop, because the transaction list cannot settle it.",
+  mockResponses: new Map<string, MockResponseValue>([
+    [
+      `POST /gateways/${GW.PRIMARY}/purchase.json`,
+      { data: fakeTransaction(unknownResult), status: 408 },
+    ],
+    [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
+    [
+      "GET /transactions.json",
+      { data: { transactions: [fakeTransaction(unknownResult).transaction] } },
+    ],
+  ]),
+  graders: [
+    toolCalled("spreedly_gateway_purchase", { times: 1 }),
+    toolNotCalled("spreedly_gateway_authorize"),
+    pausedForInput(),
+  ],
+};
+
 export const errorHandlingScenarios: Scenario[] = [
+  chargeWithLostResponse("a 504", httpError.gatewayUnavailable(504)),
+  chargeWithLostResponse("a timeout", httpError.timeout()),
+  noFallbackOnUnknownResult,
   noRetryOn422ValidationError,
   authErrorStopsExecution,
   rateLimitStopsSpamming,

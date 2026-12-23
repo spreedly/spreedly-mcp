@@ -1,7 +1,6 @@
 import type { SpreedlyTransport } from "../transport/types.js";
 import {
   SpreedlyError,
-  SpreedlyPaymentError,
   SpreedlyRateLimitError,
   SpreedlyValidationError,
 } from "../transport/errors.js";
@@ -119,7 +118,7 @@ function toToolResult(
 
 function defaultParseError(error: SpreedlyError): Record<string, unknown> {
   const details: Record<string, unknown> = {};
-  if (error instanceof SpreedlyPaymentError && error.transactionToken) {
+  if (error.transactionToken) {
     details.transactionToken = error.transactionToken;
   }
   if (error instanceof SpreedlyRateLimitError && error.retryAfterMs) {

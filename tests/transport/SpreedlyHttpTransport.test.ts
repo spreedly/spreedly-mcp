@@ -5,6 +5,7 @@ import {
   SpreedlyNotFoundError,
   SpreedlyValidationError,
   SpreedlyError,
+  mapHttpStatusToError,
 } from "../../src/transport/errors.js";
 import { FAKE_ENV_KEY, FAKE_ACCESS_SECRET } from "../helpers/fixtures.js";
 import { version } from "../../package.json";
@@ -315,8 +316,60 @@ describe("SpreedlyHttpTransport", () => {
       const error = err as SpreedlyError;
       expect(error.statusCode).toBeUndefined();
       expect(error.errorType).toBe("timeout");
-      expect(error.message).toBe("Request timed out.");
+      expect(error.message).toMatch(/^Request timed out\./);
     }
+  });
+
+  const reply = (status: number, body: string) => async () =>
+    new Response(body, { status, headers: { "content-type": "application/json" } });
+
+  async function purchaseError(fetchMock: () => Promise<Response>): Promise<string> {
+    globalThis.fetch = vi.fn(fetchMock);
+    const transport = createTransport(FAKE_ENV_KEY, FAKE_ACCESS_SECRET);
+    const error = await transport.request("POST", "/purchase.json").catch((e: Error) => e);
+    return (error as Error).message;
+  }
+
+  it.each([
+    ["HTTP 500", reply(500, "{}")],
+    ["HTTP 502", reply(502, "{}")],
+    ["HTTP 503 with no outage code", reply(503, "{}")],
+    ["HTTP 504", reply(504, "{}")],
+    ["HTTP 524", reply(524, "{}")],
+    ["a dropped connection", () => Promise.reject(new TypeError("fetch failed"))],
+    ["a client timeout", () => Promise.reject(new DOMException("Aborted", "AbortError"))],
+    ["an unreadable 201", reply(201, '{"transaction":{"succeeded":tr')],
+  ])("says the request may have gone through after %s", async (_name, fetchMock) => {
+    const message = await purchaseError(fetchMock);
+    expect(message).toContain("may have gone through");
+    expect(message).toContain(
+      'check the transaction list, newest first (order "desc"), before any retry',
+    );
+  });
+
+  it("sends the operator to the gateway after a 408", async () => {
+    const message = await purchaseError(reply(408, "{}"));
+    expect(message).toContain("Do not retry or use a fallback until the operator has checked");
+  });
+
+  it.each([408, 422])("treats an unknown gateway result as unknown with HTTP %i", (status) => {
+    const transaction = { token: "TX1", state: "gateway_processing_result_unknown", message: "?" };
+    const error = mapHttpStatusToError(status, { transaction });
+    expect(error.message).toContain(
+      "Do not retry or use a fallback until the operator has checked",
+    );
+    expect(error).toMatchObject({ statusCode: status, transactionToken: "TX1" });
+  });
+
+  it("allows an operator's fallback after a gateway outage, when nothing was sent", async () => {
+    const body = { errors: [{ key: "errors.circuit_breaker_open", message: "Gateway outage" }] };
+    const message = await purchaseError(reply(503, JSON.stringify(body)));
+    expect(message).toContain("If the operator gave a fallback, use it now");
+    expect(message).not.toContain("may have gone through");
+  });
+
+  it("tells the agent to stop after a 429", async () => {
+    expect(await purchaseError(reply(429, "{}"))).toContain("Report this and stop");
   });
 
   it("credentials are not exposed on the transport object", () => {

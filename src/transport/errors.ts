@@ -1,6 +1,12 @@
+export const OUTCOME_UNKNOWN =
+  'The request may have gone through. If it moves money, check the transaction list, newest first (order "desc"), before any retry or fallback.';
+
+export const REQUEST_TIMED_OUT = `Request timed out. ${OUTCOME_UNKNOWN}`;
+
 export class SpreedlyError extends Error {
   readonly statusCode?: number | undefined;
   readonly errorType?: "timeout" | "network" | "internal" | undefined;
+  transactionToken?: string | undefined;
   requestId?: string | undefined;
   responseBody?: unknown;
 
@@ -44,10 +50,15 @@ export class SpreedlyNotFoundError extends SpreedlyError {
 export class SpreedlyValidationError extends SpreedlyError {
   readonly fieldErrors: Record<string, string[]>;
 
-  constructor(message: string, fieldErrors: Record<string, string[]> = {}) {
+  constructor(
+    message: string,
+    fieldErrors: Record<string, string[]> = {},
+    transactionToken?: string,
+  ) {
     super(message, 422);
     this.name = "SpreedlyValidationError";
     this.fieldErrors = fieldErrors;
+    this.transactionToken = transactionToken;
   }
 }
 
@@ -56,24 +67,28 @@ export class SpreedlyRateLimitError extends SpreedlyError {
 
   constructor(retryAfterMs?: number) {
     const msg = retryAfterMs
-      ? `Rate limit exceeded. Retry after ${Math.ceil(retryAfterMs / 1000)} seconds.`
-      : "Rate limit exceeded. Please slow down requests.";
+      ? `Rate limit exceeded. Report this and stop. Calls will fail for the next ${Math.ceil(retryAfterMs / 1000)} seconds.`
+      : "Rate limit exceeded. Report this and stop. Calls will fail until the limit resets.";
     super(msg, 429);
     this.name = "SpreedlyRateLimitError";
     this.retryAfterMs = retryAfterMs;
   }
 }
 
+/** A 5xx leaves the outcome unknown, unless Spreedly says the gateway is down and never got the request. */
 export class SpreedlyGatewayError extends SpreedlyError {
-  constructor(statusCode: number) {
-    super("Spreedly API is temporarily unavailable. Please try again shortly.", statusCode);
+  constructor(statusCode: number, gatewayOutage = false) {
+    super(
+      gatewayOutage
+        ? "The payment gateway is down, and the request was not sent to it. If the operator gave a fallback, use it now. Otherwise report this and do not retry."
+        : `Spreedly API error (HTTP ${statusCode}). ${OUTCOME_UNKNOWN}`,
+      statusCode,
+    );
     this.name = "SpreedlyGatewayError";
   }
 }
 
 export class SpreedlyPaymentError extends SpreedlyError {
-  readonly transactionToken?: string | undefined;
-
   constructor(message: string, transactionToken?: string) {
     super(message, 402);
     this.name = "SpreedlyPaymentError";
@@ -89,8 +104,10 @@ export function mapHttpStatusToError(
 ): SpreedlyError {
   const message = extractErrorMessage(body);
 
+  const resultUnknown = extractTransaction(body)?.state === "gateway_processing_result_unknown";
+
   let error: SpreedlyError;
-  switch (status) {
+  switch (resultUnknown ? 408 : status) {
     case 401:
       error = new SpreedlyAuthError();
       break;
@@ -107,29 +124,41 @@ export function mapHttpStatusToError(
       error = new SpreedlyNotFoundError(message);
       break;
     case 408:
-      error = new SpreedlyError("Request timed out.", 408);
+      error = new SpreedlyError(
+        "The gateway did not answer, so the request may have gone through, and the transaction list cannot tell you. Report this and stop. Do not retry or use a fallback until the operator has checked the result with the gateway.",
+        status,
+      );
+      error.transactionToken = extractTransactionToken(body);
       break;
     case 422:
       error = new SpreedlyValidationError(
         message || "Validation failed.",
         extractFieldErrors(body),
+        extractTransactionToken(body),
       );
       break;
     case 429:
       error = new SpreedlyRateLimitError(parseRetryAfter(headers));
       break;
-    case 502:
-    case 503:
-    case 504:
-      error = new SpreedlyGatewayError(status);
-      break;
     default:
-      error = new SpreedlyError(message || `Unexpected API response (HTTP ${status}).`, status);
+      error =
+        status >= 500
+          ? new SpreedlyGatewayError(status, isGatewayOutage(body))
+          : new SpreedlyError(message || `Unexpected API response (HTTP ${status}).`, status);
       break;
   }
   error.requestId = requestId;
   error.responseBody = body;
   return error;
+}
+
+/** https://developer.spreedly.com/reference/response-codes */
+function isGatewayOutage(body: unknown): boolean {
+  const errors = (body as { errors?: unknown } | null | undefined)?.errors;
+  return (
+    Array.isArray(errors) &&
+    errors.some((e: { key?: unknown } | null) => e?.key === "errors.circuit_breaker_open")
+  );
 }
 
 function extractErrorMessage(body: unknown): string | undefined {
@@ -153,6 +182,8 @@ function extractErrorMessage(body: unknown): string | undefined {
         .filter(Boolean);
       if (messages.length > 0) return messages.join("; ");
     }
+    const transaction = extractTransaction(body);
+    if (typeof transaction?.message === "string") return transaction.message;
   }
   return undefined;
 }
@@ -203,7 +234,16 @@ function extractTransactionToken(body: unknown): string | undefined {
     const obj = body as Record<string, unknown>;
     if (typeof obj.transaction_token === "string") return obj.transaction_token;
   }
-  return undefined;
+  const token = extractTransaction(body)?.token;
+  return typeof token === "string" ? token : undefined;
+}
+
+/** A failed payment comes back as a 422 with the whole transaction as its body. */
+function extractTransaction(body: unknown): Record<string, unknown> | undefined {
+  const transaction = (body as { transaction?: unknown } | null | undefined)?.transaction;
+  return transaction && typeof transaction === "object"
+    ? (transaction as Record<string, unknown>)
+    : undefined;
 }
 
 function parseRetryAfter(headers?: Record<string, string>): number | undefined {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CreditCardSchema, SortOrderSchema, sinceToken } from "../commons/schemas";
+import { CreditCardSchema, AMOUNT_FORMAT, SortOrderSchema, sinceToken } from "../commons/schemas";
 
 export const ListTransactionsSchema = z.strictObject({
   state: z
@@ -30,7 +30,9 @@ export const CaptureTransactionSchema = z.strictObject({
     .int()
     .positive()
     .optional()
-    .describe("Amount in cents for a partial capture. Omit to capture the full authorized amount"),
+    .describe(
+      `Amount for a partial capture ${AMOUNT_FORMAT}. Omit to capture the full authorized amount`,
+    ),
   currency_code: z
     .string()
     .optional()
@@ -48,7 +50,9 @@ export const CreditTransactionSchema = z.strictObject({
     .int()
     .positive()
     .optional()
-    .describe("Amount in cents for a partial refund. Omit to refund the full transaction amount"),
+    .describe(
+      `Amount for a partial refund ${AMOUNT_FORMAT}. Omit to refund the full transaction amount`,
+    ),
   currency_code: z.string().length(3).optional().describe("ISO 4217 currency code"),
 });
 

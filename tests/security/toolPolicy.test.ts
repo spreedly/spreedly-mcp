@@ -363,6 +363,18 @@ describe("per-tool behavioral guidance", () => {
     });
   }
 
+  for (const toolName of [
+    ...financialTools,
+    ...followUpFinancialTools,
+    "spreedly_transaction_complete",
+    "spreedly_transaction_confirm",
+  ]) {
+    it(`${toolName} description says not to repeat a successful call`, () => {
+      const tool = allTools.find((t) => t.name === toolName);
+      expect(tool!.description).toContain("Once it succeeds, never call it again");
+    });
+  }
+
   it("spreedly_transaction_void description mentions irreversible", () => {
     const tool = allTools.find((t) => t.name === "spreedly_transaction_void");
     expect(tool).toBeDefined();

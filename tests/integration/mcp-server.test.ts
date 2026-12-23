@@ -114,15 +114,6 @@ describe("MCP server instructions", () => {
     const instructions = harness.client.getInstructions();
     expect(instructions).toBe(SERVER_INSTRUCTIONS);
   });
-
-  it("instructions contain key sections", async () => {
-    harness = await createMcpHarness(ALL_DISABLED);
-    const instructions = harness.client.getInstructions()!;
-    expect(instructions).toContain("Terminology");
-    expect(instructions).toContain("Should I Reuse a Token");
-    expect(instructions).toContain("Amount Format");
-    expect(instructions).toContain("Common Workflows");
-  });
 });
 
 describe("MCP tool listing", () => {
@@ -547,6 +538,31 @@ describe("MCP error data capture from Spreedly API", () => {
     expect(parsed.error.message).toContain("The payment method is not valid.");
     expect(parsed.error.transactionToken).toBe("TxnToken_402_abc");
     expect(parsed._metadata.httpStatusCode).toBe(402);
+  });
+
+  it("surfaces why a payment failed, with its transactionToken", async () => {
+    const message = "Unable to process the purchase transaction.";
+    const data = { transaction: { token: "FakeTxToken_failed", succeeded: false, message } };
+    harness = await createMcpHarness(
+      { ...ALL_DISABLED, transactionInitiationEnabled: true },
+      new Map([["POST /gateways/GW_test/purchase.json", { data, status: 422 }]]),
+    );
+
+    const result = await harness.client.callTool({
+      name: "spreedly_gateway_purchase",
+      arguments: {
+        gateway_token: "GW_test",
+        payment_method_token: "PM_test",
+        amount: 1000,
+        currency_code: "USD",
+      },
+    });
+
+    expect(parseError(result).error).toMatchObject({
+      httpStatusCode: 422,
+      message,
+      transactionToken: "FakeTxToken_failed",
+    });
   });
 
   it("surfaces 429 rate limit errors with retryAfterMs", async () => {

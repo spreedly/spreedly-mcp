@@ -10,6 +10,7 @@
  */
 
 import type { MockResponseFn, MockResponseEntry } from "../../tests/helpers/transport.js";
+import { REQUEST_TIMED_OUT, SpreedlyError } from "../../src/transport/errors.js";
 import { fakeTransaction, fakeGateway } from "../../tests/helpers/fixtures.js";
 
 type Overrides = Record<string, unknown>;
@@ -39,6 +40,11 @@ function gatewayOp(transactionType: string, overrides: Overrides = {}): MockResp
       }),
     };
   };
+}
+
+function failedOp(transactionType: string, overrides: Overrides): MockResponseFn {
+  const respond = gatewayOp(transactionType, overrides);
+  return (...args) => ({ ...respond(...args), status: 422 });
 }
 
 function transactionOp(transactionType: string, defaults: Overrides = {}): MockResponseFn {
@@ -79,26 +85,26 @@ export const echo = {
 };
 
 // ---------------------------------------------------------------------------
-// Failure responders (business-level: HTTP 200, succeeded: false)
+// Failed payments: HTTP 422 with the failed transaction as the body, as Spreedly sends them
 // ---------------------------------------------------------------------------
 
 export const fail = {
   authorize: (overrides?: Overrides): MockResponseFn =>
-    gatewayOp("Authorization", {
+    failedOp("Authorization", {
       state: "gateway_processing_failed",
       succeeded: false,
       message: "Unable to process the authorization.",
       ...overrides,
     }),
   purchase: (overrides?: Overrides): MockResponseFn =>
-    gatewayOp("Purchase", {
+    failedOp("Purchase", {
       state: "gateway_processing_failed",
       succeeded: false,
       message: "Unable to process the purchase.",
       ...overrides,
     }),
   decline: (overrides?: Overrides): MockResponseFn =>
-    gatewayOp("Purchase", {
+    failedOp("Purchase", {
       state: "declined",
       succeeded: false,
       message: "Transaction declined by the payment processor.",
@@ -154,9 +160,16 @@ export const httpError = {
   }),
 
   gatewayUnavailable: (status: 502 | 503 | 504 = 503): MockResponseEntry => ({
-    data: { error: "Service temporarily unavailable" },
+    data:
+      status === 503
+        ? { errors: [{ key: "errors.circuit_breaker_open", message: "Payment gateway outage" }] }
+        : { error: "Service temporarily unavailable" },
     status,
   }),
+
+  timeout: (): MockResponseFn => () => {
+    throw new SpreedlyError(REQUEST_TIMED_OUT, undefined, "timeout");
+  },
 };
 
 // ---------------------------------------------------------------------------
