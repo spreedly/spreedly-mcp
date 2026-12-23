@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { SortOrderSchema, sinceToken } from "../commons/schemas";
 
 // Shared card-network details schema for protection providers.
 // Each card-network object requires acquirer_bin and merchant_url.
-const ProtectionCardDetailsSchema = z.object({
+const ProtectionCardDetailsSchema = z.strictObject({
   acquirer_bin: z
     .string()
     .describe(
@@ -32,32 +33,26 @@ const ProtectionVisaDetailsSchema = ProtectionCardDetailsSchema.extend({
     ),
 });
 
-export const ForwardClaimSchema = z
-  .object({
-    transaction_token: z.string().describe("The token of the transaction to submit the claim for"),
-    claim: z
-      .record(z.string(), z.unknown())
-      .describe("Claim data to forward to the protection provider"),
-  })
-  .strict();
+export const ForwardClaimSchema = z.strictObject({
+  transaction_token: z.string().describe("The token of the transaction to submit the claim for"),
+  claim: z
+    .record(z.string(), z.unknown())
+    .describe("Claim data to forward to the protection provider"),
+});
 
-export const ListProtectionEventsSchema = z
-  .object({
-    order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
-    since_token: z.string().optional().describe("Pagination token"),
-    count: z.string().optional().describe("Number of events to return"),
-    state: z.enum(["pending", "succeeded", "failed"]).optional().describe("Filter events by state"),
-  })
-  .strict();
+export const ListProtectionEventsSchema = z.strictObject({
+  order: SortOrderSchema,
+  since_token: sinceToken(),
+  count: z.string().optional().describe("Number of events to return"),
+  state: z.enum(["pending", "succeeded", "failed"]).optional().describe("Filter events by state"),
+});
 
-export const ShowProtectionEventSchema = z
-  .object({
-    event_token: z.string().describe("The token of the protection event"),
-  })
-  .strict();
+export const ShowProtectionEventSchema = z.strictObject({
+  event_token: z.string().describe("The token of the protection event"),
+});
 
 export const CreateProtectionProviderSchema = z
-  .object({
+  .strictObject({
     merchant_profile_key: z
       .string()
       .describe("Token of the Merchant Profile to associate this Protection Provider with"),
@@ -98,11 +93,8 @@ export const CreateProtectionProviderSchema = z
   })
   .describe(
     "Protection Provider configuration. `merchant_profile_key` and `type` are required. At least one card-network object must also be included.",
-  )
-  .strict();
+  );
 
-export const ShowProtectionProviderSchema = z
-  .object({
-    protection_provider_token: z.string().describe("The token of the protection provider"),
-  })
-  .strict();
+export const ShowProtectionProviderSchema = z.strictObject({
+  protection_provider_token: z.string().describe("The token of the protection provider"),
+});

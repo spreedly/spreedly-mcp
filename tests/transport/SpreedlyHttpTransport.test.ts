@@ -170,16 +170,29 @@ describe("SpreedlyHttpTransport", () => {
     await expect(transport.request("GET", "/test")).rejects.toThrow(SpreedlyAuthError);
   });
 
-  it("throws SpreedlyNotFoundError on 404", async () => {
+  it.each([
+    [
+      "Spreedly's message",
+      {
+        errors: [
+          { key: "errors.gateway_not_found", message: "Unable to find the specified gateway." },
+        ],
+      },
+      "Unable to find the specified gateway.",
+    ],
+    ["a default when there is none", {}, "The requested resource was not found."],
+  ])("throws SpreedlyNotFoundError on 404 with %s", async (_name, body, message) => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: "Not found" }), {
+      new Response(JSON.stringify(body), {
         status: 404,
         headers: { "Content-Type": "application/json" },
       }),
     );
 
     const transport = createTransport(FAKE_ENV_KEY, FAKE_ACCESS_SECRET);
-    await expect(transport.request("GET", "/test")).rejects.toThrow(SpreedlyNotFoundError);
+    const error = await transport.request("GET", "/test").catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(SpreedlyNotFoundError);
+    expect((error as SpreedlyNotFoundError).message).toBe(message);
   });
 
   it("throws SpreedlyValidationError on 422 with field errors", async () => {

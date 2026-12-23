@@ -8,107 +8,92 @@ import {
   ProtectionParametersSchema,
   ScaAuthenticationParametersSchema,
   RecoverParamsSchema,
+  SortOrderSchema,
+  sinceToken,
 } from "../commons/schemas";
 
-export const CreateGatewaySchema = z
-  .object({
-    gateway_type: z
-      .string()
-      .describe("The gateway type identifier (e.g., `test`, `stripe`, `braintree`)."),
-    credentials: z
-      .record(z.string(), z.unknown())
-      .optional()
-      .describe(
-        "Gateway-specific credential fields required by this gateway type (e.g., `login`, `password`). Refer to the gateway's documentation for the exact field names.",
-      ),
-    description: z
-      .string()
-      .optional()
-      .describe("Human-readable description to differentiate multiple gateways of the same type."),
-    merchant_profile_key: z
-      .string()
-      .optional()
-      .describe(
-        "Token of an existing Merchant Profile to associate with this gateway for merchant-data enrichment on transactions.",
-      ),
-    sub_merchant_key: z
-      .string()
-      .optional()
-      .describe(
-        "Token of an existing Sub-merchant to tag transactions routed through this gateway.",
-      ),
-    sandbox: z
-      .boolean()
-      .optional()
-      .describe(
-        "When `true`, provisions the gateway in sandbox/test mode. Use for integration testing against the gateway's test environment.",
-      ),
-  })
-  .strict();
+export const CreateGatewaySchema = z.strictObject({
+  gateway_type: z
+    .string()
+    .describe("The gateway type identifier (e.g., `test`, `stripe`, `braintree`)."),
+  credentials: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      "Gateway-specific credential fields required by this gateway type (e.g., `login`, `password`). Refer to the gateway's documentation for the exact field names.",
+    ),
+  description: z
+    .string()
+    .optional()
+    .describe("Human-readable description to differentiate multiple gateways of the same type."),
+  merchant_profile_key: z
+    .string()
+    .optional()
+    .describe(
+      "Token of an existing Merchant Profile to associate with this gateway for merchant-data enrichment on transactions.",
+    ),
+  sub_merchant_key: z
+    .string()
+    .optional()
+    .describe("Token of an existing Sub-merchant to tag transactions routed through this gateway."),
+  sandbox: z
+    .boolean()
+    .optional()
+    .describe(
+      "When `true`, provisions the gateway in sandbox/test mode. Use for integration testing against the gateway's test environment.",
+    ),
+});
 
-export const ListGatewaysSchema = z
-  .object({
-    since_token: z.string().optional().describe("Pagination token to fetch results after"),
-    order: z.enum(["asc", "desc"]).optional().describe("Sort order by creation date"),
-    count: z.string().optional().describe("Number of gateways to return"),
-  })
-  .strict();
+export const ListGatewaysSchema = z.strictObject({
+  since_token: sinceToken(),
+  order: SortOrderSchema,
+  count: z.string().optional().describe("Number of gateways to return"),
+});
 
-export const ShowGatewaySchema = z
-  .object({
-    gateway_token: z.string().describe("The token of the gateway to retrieve"),
-  })
-  .strict();
+export const ShowGatewaySchema = z.strictObject({
+  gateway_token: z.string().describe("The token of the gateway to retrieve"),
+});
 
-export const UpdateGatewaySchema = z
-  .object({
-    gateway_token: z.string().describe("The token of the gateway to update"),
-    credentials: z
-      .record(z.string(), z.unknown())
-      .optional()
-      .describe(
-        "Updated gateway-specific credential fields. Pass only the fields that need changing.",
-      ),
-    description: z
-      .string()
-      .optional()
-      .describe("Updated human-readable description for the gateway."),
-    merchant_profile_key: z
-      .string()
-      .optional()
-      .describe("Updated Merchant Profile token to associate with this gateway."),
-    sub_merchant_key: z
-      .string()
-      .optional()
-      .describe("Updated Sub-merchant token to associate with this gateway."),
-  })
-  .strict();
+export const UpdateGatewaySchema = z.strictObject({
+  gateway_token: z.string().describe("The token of the gateway to update"),
+  credentials: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      "Updated gateway-specific credential fields. Pass only the fields that need changing.",
+    ),
+  description: z
+    .string()
+    .optional()
+    .describe(
+      "Human-readable description for the gateway. Leaving it out clears the current one, so send it again to keep it.",
+    ),
+  merchant_profile_key: z
+    .string()
+    .optional()
+    .describe("Updated Merchant Profile token to associate with this gateway."),
+  sub_merchant_key: z
+    .string()
+    .optional()
+    .describe("Updated Sub-merchant token to associate with this gateway."),
+});
 
-export const RetainGatewaySchema = z
-  .object({
-    gateway_token: z.string().describe("The token of the gateway to retain"),
-  })
-  .strict();
+export const RetainGatewaySchema = z.strictObject({
+  gateway_token: z.string().describe("The token of the gateway to retain"),
+});
 
-export const ListGatewayTransactionsSchema = z
-  .object({
-    gateway_token: z.string().describe("The token of the gateway"),
-    since_token: z.string().optional().describe("Pagination token"),
-    order: z.enum(["asc", "desc"]).optional().describe("Sort order"),
-    state: z
-      .enum([
-        "succeeded",
-        "failed",
-        "gateway_processing_failed",
-        "gateway_processing_result_unknown",
-      ])
-      .optional()
-      .describe("Transaction states to return"),
-  })
-  .strict();
+export const ListGatewayTransactionsSchema = z.strictObject({
+  gateway_token: z.string().describe("The token of the gateway"),
+  since_token: sinceToken(),
+  order: SortOrderSchema,
+  state: z
+    .enum(["succeeded", "failed", "gateway_processing_failed", "gateway_processing_result_unknown"])
+    .optional()
+    .describe("Transaction states to return"),
+});
 
 const ScaAuthenticatedSchema = z
-  .object({
+  .strictObject({
     sca_authentication_token: z
       .string()
       .describe("Token from the SCA Authenticate endpoint after completing 3DS"),
@@ -158,8 +143,7 @@ export const GatewayAuthorizeSchema = CommonGatewayTransactionFields.extend({
         "One of payment_method_token, credit_card, apple_pay, google_pay, or sca_authenticated is required",
     },
   )
-  .describe("Authorize transaction payload; amount and currency_code are required")
-  .strict();
+  .describe("Authorize transaction payload; amount and currency_code are required");
 
 export const GatewayPurchaseSchema = CommonGatewayTransactionFields.extend({
   gateway_token: z.string().describe("The token of the gateway to purchase at"),
@@ -236,11 +220,11 @@ export const GatewayPurchaseSchema = CommonGatewayTransactionFields.extend({
     },
   )
   .describe("Purchase transaction payload; amount and currency_code are required")
-  .describe("Purchase transaction payload")
-  .strict();
+  .describe("Purchase transaction payload");
 
 export const GatewayVerifySchema = z
-  .object({
+  .strictObject({
+    gateway_token: z.string().describe("The token of the gateway to verify at"),
     payment_method_token: z.string().describe("Token of the payment method to verify"),
     retain_on_success: z
       .boolean()
@@ -282,30 +266,22 @@ export const GatewayVerifySchema = z
       .describe("Protection Provider token; triggers a fraud check"),
     protection_parameters: ProtectionParametersSchema.optional(),
   })
-  .describe("verify transaction payload")
-  .strict();
+  .describe("verify transaction payload");
 
-export const GatewayStoreSchema = z
-  .object({
-    gateway_token: z.string().describe("The token of the gateway to store the payment method at"),
-    payment_method_token: z
-      .string()
-      .describe("The token of the payment method to store at the gateway"),
-    retain_on_success: z
-      .boolean()
-      .optional()
-      .describe("When `true`, retains the payment method in the Spreedly vault if store succeeds"),
-    ip: z.string().optional().describe("End-customer IP address"),
-    order_id: z.string().optional().describe("Merchant-assigned order identifier"),
-    gateway_specific_fields: z
-      .record(z.string(), z.unknown())
-      .optional()
-      .describe("Gateway-specific optional fields nested under the gateway type name."),
-  })
-  .strict();
+export const GatewayStoreSchema = z.strictObject({
+  gateway_token: z.string().describe("The token of the gateway to store the payment method at"),
+  payment_method_token: z
+    .string()
+    .describe("The token of the payment method to store at the gateway"),
+  gateway_specific_fields: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe("Gateway-specific optional fields nested under the gateway type name."),
+});
 
 export const GatewayGeneralCreditSchema = z
-  .object({
+  .strictObject({
+    gateway_token: z.string().describe("The token of the gateway to issue the credit through"),
     payment_method_token: z.string().describe("Token of the payment method to credit"),
     amount: z
       .number()
@@ -336,5 +312,4 @@ export const GatewayGeneralCreditSchema = z
       .optional()
       .describe("Keep the CVV cached briefly on failure instead of deleting immediately"),
   })
-  .describe("General Credit transaction request")
-  .strict();
+  .describe("General Credit transaction request");

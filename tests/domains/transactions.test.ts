@@ -121,6 +121,38 @@ describe("transaction tools", () => {
     });
   });
 
+  describe("spreedly_transaction_confirm", () => {
+    const paypal = {
+      state: "Successful",
+      nonce: "synthetic-nonce",
+      payment_method: { payment_method_type: "paypal" },
+    };
+
+    it.each([
+      ["PayPal and Venmo", paypal, paypal],
+      [
+        "a Stripe card token",
+        { payment_method_token: "PM1" },
+        { transaction: { payment_method_token: "PM1" } },
+      ],
+      [
+        "Stripe card details",
+        { credit_card: { number: "4111111111111111" } },
+        { transaction: { credit_card: { number: "4111111111111111" } } },
+      ],
+    ])("sends the documented body for %s", async (_name, fields, body) => {
+      const { transport, calls } = createMockTransport(
+        new Map([["POST /transactions/TX1/confirm.json", { data: fakeTransaction() }]]),
+      );
+      await findTool("spreedly_transaction_confirm").handler(
+        { transaction_token: "TX1", ...fields },
+        { transport },
+      );
+      expect(calls[0]).toMatchObject({ method: "POST", path: "/transactions/TX1/confirm.json" });
+      expect(calls[0].options?.body).toEqual(body);
+    });
+  });
+
   describe("spreedly_transaction_transcript", () => {
     it("gets transaction transcript", async () => {
       const { transport } = createMockTransport(

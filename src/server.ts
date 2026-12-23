@@ -33,31 +33,23 @@ export function createServer(
     },
   );
 
-  const enabledTools = filterTools(allTools, policy);
-
-  for (const tool of enabledTools) {
+  for (const tool of filterTools(allTools, policy)) {
     const description = getToolDescription(tool);
-    const wrapped = wrapHandler(
-      tool.name,
-      tool.handler,
-      (raw) => {
-        if (Object.keys(tool.schema).length === 0) return raw as Record<string, unknown>;
-        const schema = z.object(tool.schema).strict();
-        return schema.parse(raw);
-      },
-      { silent, parseError: tool.parseError },
-    );
+    // Strict, because an ignored typo in `amount` would capture or refund the full amount
+    const inputSchema = z.object(tool.schema).strict();
+    const wrapped = wrapHandler(tool.name, tool.handler, (raw) => inputSchema.parse(raw), {
+      silent,
+      parseError: tool.parseError,
+    });
 
     server.registerTool(
       tool.name,
       {
         description,
-        inputSchema: tool.schema,
+        inputSchema,
         ...(tool.annotations && { annotations: tool.annotations }),
       },
-      async (params: Record<string, unknown>) => {
-        return wrapped(params, { transport, environmentKey });
-      },
+      (args) => wrapped(args, { transport, environmentKey }),
     );
   }
 

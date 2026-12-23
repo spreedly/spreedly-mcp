@@ -34,7 +34,7 @@ All tool descriptions are static string constants frozen at build time. They exp
 - No dynamic content in tool descriptions
 - Input validation rejects embedded protocol fragments
 - Per-field length limits prevent payload inflation
-- Strict Zod schemas reject unexpected fields
+- Strict Zod schemas reject unexpected fields at every level
 
 ### Dependencies
 

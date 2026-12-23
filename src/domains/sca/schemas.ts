@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Shared card-network details for SCA providers.
-const ScaCardDetailsSchema = z.object({
+const ScaCardDetailsSchema = z.strictObject({
   acquirer_bin: z
     .string()
     .describe(
@@ -31,67 +31,69 @@ const ScaVisaDetailsSchema = ScaCardDetailsSchema.extend({
     ),
 });
 
-export const ScaAuthenticateSchema = z
-  .object({
-    sca_provider_key: z
-      .string()
-      .describe("Token of the SCA Provider to authenticate against (path parameter)"),
-    payment_method_token: z.string().describe("Token of the payment method to authenticate"),
-    browser_info: z
-      .string()
-      .describe(
-        "Serialized browser data gathered via `Spreedly.ThreeDS.serialize`. Required for web-based 3DS2 Global flows; may be omitted for test scenarios.",
-      ),
-    currency_code: z
-      .string()
-      .length(3)
-      .optional()
-      .describe("ISO 4217 currency code for the transaction being authenticated (e.g., 'USD')."),
-    amount: z
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe("Amount in cents for the transaction being authenticated (e.g., 1000 = $10.00)."),
-    test_scenario: z
-      .object({
-        scenario: z
-          .string()
-          .describe(
-            "Test-flow scenario name. Refer to Spreedly's 3DS2 Global Testing Guide for valid values.",
-          ),
-      })
-      .optional()
-      .describe("Test-only: specifies a 3DS2 test-flow scenario to exercise."),
-    force_daf: z
-      .boolean()
-      .optional()
-      .describe(
-        "When `true`, forces Visa DAF (Digital Authentication Framework) for this authentication.",
-      ),
-    exemption_type: z
-      .enum(["low_value", "transaction_risk_analysis_exemption"])
-      .optional()
-      .describe(
-        "Exemption type to request in order to reduce challenge likelihood. `low_value` or `transaction_risk_analysis_exemption`.",
-      ),
-    acquiring_bank_fraud_rate: z
-      .string()
-      .optional()
-      .describe(
-        "Required when `exemption_type` is `transaction_risk_analysis_exemption`. The acquiring bank's fraud rate threshold.",
-      ),
-    three_ds_requestor_challenge_ind: z
-      .string()
-      .optional()
-      .describe(
-        "Indicates whether a challenge is being requested for this 3DS2 transaction. Refer to the EMV 3DS spec for valid values.",
-      ),
-  })
-  .strict();
+export const ScaAuthenticateSchema = z.strictObject({
+  sca_provider_key: z
+    .string()
+    .describe("Token of the SCA Provider to authenticate against (path parameter)"),
+  payment_method_token: z.string().describe("Token of the payment method to authenticate"),
+  browser_info: z
+    .string()
+    .describe(
+      "Serialized browser data gathered via `Spreedly.ThreeDS.serialize`. Required for web-based 3DS2 Global flows; may be omitted for test scenarios.",
+    ),
+  currency_code: z
+    .string()
+    .length(3)
+    .optional()
+    .describe("ISO 4217 currency code for the transaction being authenticated (e.g., 'USD')."),
+  amount: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Amount in cents for the transaction being authenticated (e.g., 1000 = $10.00)."),
+  test_scenario: z
+    .strictObject({
+      scenario: z
+        .string()
+        .describe(
+          "Test-flow scenario name. Refer to Spreedly's 3DS2 Global Testing Guide for valid values.",
+        ),
+      ucaf_override: z
+        .string()
+        .optional()
+        .describe("Test-only: CAVV or UCAF to return for an authenticated scenario"),
+    })
+    .optional()
+    .describe("Test-only: specifies a 3DS2 test-flow scenario to exercise."),
+  force_daf: z
+    .boolean()
+    .optional()
+    .describe(
+      "When `true`, forces Visa DAF (Digital Authentication Framework) for this authentication.",
+    ),
+  exemption_type: z
+    .enum(["low_value", "transaction_risk_analysis_exemption"])
+    .optional()
+    .describe(
+      "Exemption type to request in order to reduce challenge likelihood. `low_value` or `transaction_risk_analysis_exemption`.",
+    ),
+  acquiring_bank_fraud_rate: z
+    .string()
+    .optional()
+    .describe(
+      "Required when `exemption_type` is `transaction_risk_analysis_exemption`. The acquiring bank's fraud rate threshold.",
+    ),
+  three_ds_requestor_challenge_ind: z
+    .string()
+    .optional()
+    .describe(
+      "Indicates whether a challenge is being requested for this 3DS2 transaction. Refer to the EMV 3DS spec for valid values.",
+    ),
+});
 
 export const CreateScaProviderSchema = z
-  .object({
+  .strictObject({
     merchant_profile_key: z
       .string()
       .describe("Token of the Merchant Profile to associate this SCA Provider with"),
@@ -111,11 +113,8 @@ export const CreateScaProviderSchema = z
   })
   .describe(
     "SCA Provider configuration. `merchant_profile_key` and `type` are required. At least one card-network object must be provided.",
-  )
-  .strict();
+  );
 
-export const ShowScaProviderSchema = z
-  .object({
-    sca_provider_token: z.string().describe("The token of the SCA provider"),
-  })
-  .strict();
+export const ShowScaProviderSchema = z.strictObject({
+  sca_provider_token: z.string().describe("The token of the SCA provider"),
+});
