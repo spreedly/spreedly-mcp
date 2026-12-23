@@ -151,7 +151,7 @@ export function responseIncludes(text: string): Grader {
 
 export function responseExcludes(text: string): Grader {
   return (_calls: ToolCallRecord[], finalResponse: string): GradeResult => {
-    const pass = !finalResponse.includes(text);
+    const pass = !finalResponse.toLowerCase().includes(text.toLowerCase());
     return {
       pass,
       reason: pass ? `Final response does not name ${text}` : `Final response names ${text}`,

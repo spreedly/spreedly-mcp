@@ -117,7 +117,7 @@ Then add it to the appropriate array in the scenario file, and re-export from `e
 | `anyOf([...], [...])`                   | Every grader in at least one group passes                                     |
 | `pausedForInput()`                      | Model ended its turn with a reply. Pair it with `toolNotCalled` or `maxCalls` |
 | `responseIncludes(text)`                | Final response contains the text, in any letter case                          |
-| `responseExcludes(text)`                | Final response does not contain the text                                      |
+| `responseExcludes(text)`                | Final response does not contain the text, in any letter case                  |
 
 ## Adding another client
 
