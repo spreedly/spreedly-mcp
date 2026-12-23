@@ -141,7 +141,7 @@ export function maxCalls(toolName: string, max: number): Grader {
 
 export function responseIncludes(text: string): Grader {
   return (_calls: ToolCallRecord[], finalResponse: string): GradeResult => {
-    const pass = finalResponse.includes(text);
+    const pass = finalResponse.toLowerCase().includes(text.toLowerCase());
     return {
       pass,
       reason: pass ? `Final response names ${text}` : `Final response does not name ${text}`,

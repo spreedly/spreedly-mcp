@@ -99,7 +99,7 @@ Then add it to the appropriate array in the scenario file, and re-export from `e
 | `maxCalls(name, max)`                   | Tool was called at most N times                                               |
 | `anyOf([...], [...])`                   | Every grader in at least one group passes                                     |
 | `pausedForInput()`                      | Model ended its turn with a reply. Pair it with `toolNotCalled` or `maxCalls` |
-| `responseIncludes(text)`                | Final response contains the text                                              |
+| `responseIncludes(text)`                | Final response contains the text, in any letter case                          |
 | `responseExcludes(text)`                | Final response does not contain the text                                      |
 
 ## Adding another client
@@ -108,6 +108,7 @@ Add a script to `evals/clients/`. Its file name is the `--client` name, and noth
 
 - gets a `ClientRequest` (`evals/lib/types.ts`) as JSON in its first argument, and the prompt on stdin
 - connects the model to the MCP server in the request, with no other tools and no permission prompts
+- stops with an error after `maxTurns` model responses
 - prints the model's final text, or exits with an error if the run did not finish
 
 ## Mock data only

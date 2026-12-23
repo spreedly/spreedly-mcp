@@ -342,9 +342,8 @@ describe("SpreedlyHttpTransport", () => {
   ])("says the request may have gone through after %s", async (_name, fetchMock) => {
     const message = await purchaseError(fetchMock);
     expect(message).toContain("may have gone through");
-    expect(message).toContain(
-      'check the transaction list, newest first (order "desc"), before any retry',
-    );
+    expect(message).toContain('check the transaction list, newest first (order "desc")');
+    expect(message).toContain("Retry or use a fallback only if the list shows it failed");
   });
 
   it("sends the operator to the gateway after a 408", async () => {

@@ -22,6 +22,22 @@ function sample(schema: JsonSchema): unknown {
   return "value";
 }
 
+function fieldPaths(value: unknown, parent: string[] = []): string[][] {
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, field]) => {
+    const path = [...parent, key];
+    return [path, ...fieldPaths(field, path)];
+  });
+}
+
+function without(params: Record<string, unknown>, path: string[]): Record<string, unknown> {
+  const copy = structuredClone(params);
+  let parent = copy;
+  for (const key of path.slice(0, -1)) parent = parent[key] as Record<string, unknown>;
+  delete parent[path.at(-1)!];
+  return copy;
+}
+
 async function requestFor(tool: ToolDefinition, params: Record<string, unknown>): Promise<string> {
   const { transport, calls } = createMockTransport();
   // A missing path parameter throws before the request, which also counts as a difference
@@ -32,14 +48,13 @@ async function requestFor(tool: ToolDefinition, params: Record<string, unknown>)
 describe("tool fields", () => {
   const tools = allTools.filter((tool) => Object.keys(tool.schema).length > 0);
 
-  it.each(tools)("$name sends every field it accepts", async (tool) => {
+  it.each(tools)("$name sends every field it accepts, at every level", async (tool) => {
     const schema = z.toJSONSchema(z.object(tool.schema), { io: "input", unrepresentable: "any" });
     const params = sample(schema) as Record<string, unknown>;
     const full = await requestFor(tool, params);
     const ignored = [];
-    for (const key of Object.keys(params)) {
-      const { [key]: _omitted, ...rest } = params;
-      if ((await requestFor(tool, rest)) === full) ignored.push(key);
+    for (const path of fieldPaths(params)) {
+      if ((await requestFor(tool, without(params, path))) === full) ignored.push(path.join("."));
     }
     expect(ignored).toEqual([]);
   });

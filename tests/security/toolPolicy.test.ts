@@ -366,6 +366,7 @@ describe("per-tool behavioral guidance", () => {
   for (const toolName of [
     ...financialTools,
     ...followUpFinancialTools,
+    "spreedly_transaction_void",
     "spreedly_transaction_complete",
     "spreedly_transaction_confirm",
   ]) {

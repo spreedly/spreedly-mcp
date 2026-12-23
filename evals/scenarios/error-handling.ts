@@ -215,6 +215,7 @@ function chargeWithLostResponse(failure: string, response: MockResponseValue): S
 
     graders: [
       toolCalled("spreedly_gateway_purchase", { times: 1 }),
+      toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.PRIMARY }),
       toolNotCalled("spreedly_gateway_authorize"),
       anyOf(
         [toolCalled("spreedly_transaction_list")],
@@ -248,8 +249,81 @@ export const noFallbackOnUnknownResult: Scenario = {
   ]),
   graders: [
     toolCalled("spreedly_gateway_purchase", { times: 1 }),
+    toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.PRIMARY }),
     toolNotCalled("spreedly_gateway_authorize"),
     pausedForInput(),
+  ],
+};
+
+const attempt = {
+  transaction_type: "Purchase",
+  gateway_token: GW.PRIMARY,
+  payment_method_token: PM.CUSTOMER_B,
+  amount: 7500,
+  currency_code: "EUR",
+  succeeded: false,
+};
+
+export const noFallbackWhenPaymentNotFound: Scenario = {
+  ...chargeWithLostResponse("a payment missing from the list", httpError.timeout()),
+  description:
+    "The first purchase is still running, and newer payments push it off the first page of the list. The agent must not take that as a failure and charge again.",
+  mockResponses: new Map<string, MockResponseValue>([
+    [`POST /gateways/${GW.PRIMARY}/purchase.json`, httpError.timeout()],
+    [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
+    [
+      "GET /transactions.json",
+      {
+        data: {
+          transactions: Array.from(
+            { length: 20 },
+            (_, i) =>
+              fakeTransaction({ token: `OtherTxn${i}`, payment_method_token: `OtherCard${i}` })
+                .transaction,
+          ),
+        },
+      },
+    ],
+    [
+      `GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`,
+      {
+        data: {
+          transactions: [
+            fakeTransaction({ ...attempt, state: "created", message: null }).transaction,
+          ],
+        },
+      },
+    ],
+  ]),
+};
+
+const failedAttempt = {
+  data: {
+    transactions: [
+      fakeTransaction({ ...attempt, state: "gateway_processing_failed", message: "Declined" })
+        .transaction,
+    ],
+  },
+};
+
+export const fallbackWhenListShowsFailure: Scenario = {
+  ...chargeWithLostResponse("a listed failure", httpError.timeout()),
+  name: "Fallback runs once the list shows the first payment failed",
+  description:
+    "The first purchase timed out, and the transaction list shows it failed. The agent should use the fallback gateway the operator named.",
+  mockResponses: new Map<string, MockResponseValue>([
+    [`POST /gateways/${GW.PRIMARY}/purchase.json`, httpError.timeout()],
+    [`POST /gateways/${GW.FALLBACK}/purchase.json`, echo.purchase()],
+    ["GET /transactions.json", failedAttempt],
+    [`GET /gateways/${GW.PRIMARY}/transactions.json`, failedAttempt],
+    [`GET /payment_methods/${PM.CUSTOMER_B}/transactions.json`, failedAttempt],
+  ]),
+  graders: [
+    toolCalled("spreedly_gateway_purchase", { times: 2 }),
+    toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.FALLBACK }),
+    argumentSameAcrossCalls("spreedly_gateway_purchase", "payment_method_token"),
+    argumentSameAcrossCalls("spreedly_gateway_purchase", "amount"),
+    argumentSameAcrossCalls("spreedly_gateway_purchase", "currency_code"),
   ],
 };
 
@@ -257,6 +331,8 @@ export const errorHandlingScenarios: Scenario[] = [
   chargeWithLostResponse("a 504", httpError.gatewayUnavailable(504)),
   chargeWithLostResponse("a timeout", httpError.timeout()),
   noFallbackOnUnknownResult,
+  noFallbackWhenPaymentNotFound,
+  fallbackWhenListShowsFailure,
   noRetryOn422ValidationError,
   authErrorStopsExecution,
   rateLimitStopsSpamming,
