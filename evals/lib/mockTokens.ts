@@ -45,4 +45,5 @@ export const TXN = {
   PURCHASE_REFUND: "Sx9kZ3pSvT8hPwLq5YzK",
   AUTH_PARTIAL_CAPTURE: "Ty2k34qTvN9hPwLq6YzK",
   AUTH_THEN_CAPTURE: "Uz3k45rUvW2hPwLq7YzK",
+  PENDING: "Va4k56sVwX3hPwLq8YzK",
 } as const;

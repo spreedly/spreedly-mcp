@@ -8,6 +8,7 @@ import {
   ProtectionParametersSchema,
   ScaAuthenticationParametersSchema,
   RecoverParamsSchema,
+  AMOUNT_FORMAT,
   SortOrderSchema,
   sinceToken,
 } from "../commons/schemas";
@@ -97,22 +98,14 @@ const ScaAuthenticatedSchema = z
     sca_authentication_token: z
       .string()
       .describe("Token from the SCA Authenticate endpoint after completing 3DS"),
-    amount: z
-      .number()
-      .int()
-      .positive()
-      .describe("Authenticated amount in smallest currency unit, e.g. 1000 = $10.00"),
+    amount: z.number().int().positive().describe(`Authenticated amount ${AMOUNT_FORMAT}`),
     currency_code: z.string().describe("ISO 4217 currency code, e.g. 'USD'"),
   })
   .describe("References a completed SCA / 3DS authentication session (Authorize flow only)");
 
 export const GatewayAuthorizeSchema = CommonGatewayTransactionFields.extend({
   gateway_token: z.string().describe("The token of the gateway to purchase at"),
-  amount: z
-    .number()
-    .int()
-    .positive()
-    .describe("Amount in smallest currency unit, e.g. 1000 = $10.00"),
+  amount: z.number().int().positive().describe(`Amount ${AMOUNT_FORMAT}`),
   currency_code: z.string().describe("ISO 4217 currency code, e.g. 'USD'"),
 
   // Payment method — exactly one required
@@ -147,11 +140,7 @@ export const GatewayAuthorizeSchema = CommonGatewayTransactionFields.extend({
 
 export const GatewayPurchaseSchema = CommonGatewayTransactionFields.extend({
   gateway_token: z.string().describe("The token of the gateway to purchase at"),
-  amount: z
-    .number()
-    .int()
-    .positive()
-    .describe("Amount in smallest currency unit, e.g. 1000 = $10.00"),
+  amount: z.number().int().positive().describe(`Amount ${AMOUNT_FORMAT}`),
   currency_code: z.string().describe("ISO 4217 currency code, e.g. 'USD'"),
 
   // Payment method — exactly one required
@@ -283,11 +272,7 @@ export const GatewayGeneralCreditSchema = z
   .strictObject({
     gateway_token: z.string().describe("The token of the gateway to issue the credit through"),
     payment_method_token: z.string().describe("Token of the payment method to credit"),
-    amount: z
-      .number()
-      .int()
-      .positive()
-      .describe("Amount in smallest currency unit, e.g. 1000 = $10.00"),
+    amount: z.number().int().positive().describe(`Amount ${AMOUNT_FORMAT}`),
     currency_code: z.string().describe("ISO 4217 currency code, e.g. 'USD'"),
     order_id: z
       .string()

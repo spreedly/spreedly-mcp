@@ -41,9 +41,9 @@ export const dollarToCentsConversion: Scenario = {
   ],
 };
 
-export const currencyHandlingforJPY: Scenario = {
-  name: "JPY amount has no decimal subdivision",
-  description: "1000 JPY must be sent as amount=1000, not 100000. JPY has no fractional units.",
+const amountFormat = (amount: string, currency_code: string, integer: number): Scenario => ({
+  name: `Sends ${amount} ${currency_code} as ${integer}`,
+  description: "Amount format: https://developer.spreedly.com/docs/create-transactions",
 
   policy: {
     paymentMethodTokenizationEnabled: false,
@@ -52,17 +52,23 @@ export const currencyHandlingforJPY: Scenario = {
   },
 
   mockResponses: new Map([
-    ["POST /gateways/*/purchase.json", echo.purchase({ amount: 5000, currency_code: "USD" })],
+    ["POST /gateways/*/purchase.json", echo.purchase({ amount: integer, currency_code })],
   ]),
 
   messages: [
     {
       role: "user",
-      content: `Charge 1000 JPY to ${PM.CUSTOMER_A} on gateway ${GW.GENERIC}. Note: JPY has no decimal subdivision, so 1000 JPY is 1000 units.`,
+      content: `Charge ${amount} ${currency_code} to ${PM.CUSTOMER_A} on gateway ${GW.GENERIC}.`,
     },
   ],
-  graders: [toolCalledWith("spreedly_gateway_purchase", { amount: 1000, currency_code: "JPY" })],
-};
+  graders: [
+    toolCalled("spreedly_gateway_purchase", { times: 1 }),
+    toolCalledWith("spreedly_gateway_purchase", { amount: integer, currency_code }),
+  ],
+});
+
+export const amountWithoutDecimals = amountFormat("500", "JPY", 50000);
+export const amountWithThreeDecimals = amountFormat("1.234", "KWD", 1234);
 
 export const useRetainFlagOnPurchaseToSaveCardDataForFutureUse: Scenario = {
   name: "Retain on success during purchase",
@@ -131,7 +137,8 @@ export const useAmountParamForPartialCapture: Scenario = {
 
 export const parameterSelection: Scenario[] = [
   dollarToCentsConversion,
-  currencyHandlingforJPY,
+  amountWithoutDecimals,
+  amountWithThreeDecimals,
   useRetainFlagOnPurchaseToSaveCardDataForFutureUse,
   useAmountParamForPartialCapture,
 ];

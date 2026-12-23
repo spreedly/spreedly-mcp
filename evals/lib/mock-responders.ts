@@ -10,6 +10,7 @@
  */
 
 import type { MockResponseFn, MockResponseEntry } from "../../tests/helpers/transport.js";
+import { REQUEST_TIMED_OUT, SpreedlyError } from "../../src/transport/errors.js";
 import { fakeTransaction, fakeGateway } from "../../tests/helpers/fixtures.js";
 
 type Overrides = Record<string, unknown>;
@@ -41,6 +42,11 @@ function gatewayOp(transactionType: string, overrides: Overrides = {}): MockResp
   };
 }
 
+function failedOp(transactionType: string, overrides: Overrides): MockResponseFn {
+  const respond = gatewayOp(transactionType, overrides);
+  return (...args) => ({ ...respond(...args), status: 422 });
+}
+
 function transactionOp(transactionType: string, defaults: Overrides = {}): MockResponseFn {
   return (_method, path, options) => {
     const txn = extractTransactionBody(options);
@@ -54,6 +60,21 @@ function transactionOp(transactionType: string, defaults: Overrides = {}): MockR
         ...(txn.currency_code !== undefined ? { currency_code: txn.currency_code } : {}),
       }),
     };
+  };
+}
+
+/** Pages and filters like Spreedly does. `rows` returns newest first. */
+export function transactionList(rows: () => Overrides[]): MockResponseFn {
+  return (_method, path) => {
+    const query = new URL(path, "https://spreedly.example").searchParams;
+    const state = query.get("state");
+    const sorted = query.get("order") === "desc" ? rows() : rows().toReversed();
+    const start = sorted.findIndex((row) => row.token === query.get("since_token")) + 1;
+    const page = sorted
+      .slice(start)
+      .filter((row) => !state || row.state === state)
+      .slice(0, Number(query.get("count") ?? 20));
+    return { data: { transactions: page } };
   };
 }
 
@@ -79,26 +100,26 @@ export const echo = {
 };
 
 // ---------------------------------------------------------------------------
-// Failure responders (business-level: HTTP 200, succeeded: false)
+// Failed payments: HTTP 422 with the failed transaction as the body, as Spreedly sends them
 // ---------------------------------------------------------------------------
 
 export const fail = {
   authorize: (overrides?: Overrides): MockResponseFn =>
-    gatewayOp("Authorization", {
+    failedOp("Authorization", {
       state: "gateway_processing_failed",
       succeeded: false,
       message: "Unable to process the authorization.",
       ...overrides,
     }),
   purchase: (overrides?: Overrides): MockResponseFn =>
-    gatewayOp("Purchase", {
+    failedOp("Purchase", {
       state: "gateway_processing_failed",
       succeeded: false,
       message: "Unable to process the purchase.",
       ...overrides,
     }),
   decline: (overrides?: Overrides): MockResponseFn =>
-    gatewayOp("Purchase", {
+    failedOp("Purchase", {
       state: "declined",
       succeeded: false,
       message: "Transaction declined by the payment processor.",
@@ -154,9 +175,16 @@ export const httpError = {
   }),
 
   gatewayUnavailable: (status: 502 | 503 | 504 = 503): MockResponseEntry => ({
-    data: { error: "Service temporarily unavailable" },
+    data:
+      status === 503
+        ? { errors: [{ key: "errors.circuit_breaker_open", message: "Payment gateway outage" }] }
+        : { error: "Service temporarily unavailable" },
     status,
   }),
+
+  timeout: (): MockResponseFn => () => {
+    throw new SpreedlyError(REQUEST_TIMED_OUT, undefined, "timeout");
+  },
 };
 
 // ---------------------------------------------------------------------------
