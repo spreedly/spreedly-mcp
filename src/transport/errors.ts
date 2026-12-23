@@ -1,7 +1,7 @@
 export class SpreedlyError extends Error {
-  readonly statusCode?: number;
-  readonly errorType?: "timeout" | "network" | "internal";
-  requestId?: string;
+  readonly statusCode?: number | undefined;
+  readonly errorType?: "timeout" | "network" | "internal" | undefined;
+  requestId?: string | undefined;
   responseBody?: unknown;
 
   constructor(
@@ -55,7 +55,7 @@ export class SpreedlyValidationError extends SpreedlyError {
 }
 
 export class SpreedlyRateLimitError extends SpreedlyError {
-  readonly retryAfterMs?: number;
+  readonly retryAfterMs?: number | undefined;
 
   constructor(retryAfterMs?: number) {
     const msg = retryAfterMs
@@ -75,7 +75,7 @@ export class SpreedlyGatewayError extends SpreedlyError {
 }
 
 export class SpreedlyPaymentError extends SpreedlyError {
-  readonly transactionToken?: string;
+  readonly transactionToken?: string | undefined;
 
   constructor(message: string, transactionToken?: string) {
     super(message, 402);

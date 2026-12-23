@@ -5,9 +5,10 @@ import { allTools } from "./domains/index.js";
 import { wrapHandler } from "./security/middleware.js";
 import { filterTools, getToolDescription, type ToolPolicyConfig } from "./security/toolPolicy.js";
 import { SERVER_INSTRUCTIONS } from "./instructions.js";
-import { version as SERVER_VERSION } from "../package.json";
+import { version } from "../package.json";
 
 const SERVER_NAME = "spreedly-mcp";
+const SERVER_VERSION: string = version;
 
 export function createServer(
   transport: SpreedlyTransport,
@@ -42,7 +43,7 @@ export function createServer(
       (raw) => {
         if (Object.keys(tool.schema).length === 0) return raw as Record<string, unknown>;
         const schema = z.object(tool.schema).strict();
-        return schema.parse(raw) as Record<string, unknown>;
+        return schema.parse(raw);
       },
       { silent, parseError: tool.parseError },
     );

@@ -22,7 +22,7 @@ async function main() {
         '    "SPREEDLY_ACCESS_SECRET": "<your-access-secret>"\n' +
         "  }\n" +
         "\n" +
-        "Find your credentials at: https://docs.spreedly.com/basics/credentials/\n",
+        "Find your credentials at: https://developer.spreedly.com/docs/create-environments-and-access-secrets\n",
     );
     process.exit(1);
   }

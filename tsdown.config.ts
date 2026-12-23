@@ -1,13 +1,12 @@
-import { defineConfig } from "tsup";
+import { defineConfig } from "tsdown";
 
 export default defineConfig([
   {
     entry: { bin: "src/bin.ts" },
-    format: ["esm"],
     dts: true,
     sourcemap: true,
-    clean: true,
-    target: "node18",
+    fixedExtension: false,
+    target: "node22",
     banner: { js: "#!/usr/bin/env node" },
   },
   {
@@ -15,9 +14,9 @@ export default defineConfig([
       server: "src/server.ts",
       "transport/index": "src/transport/index.ts",
     },
-    format: ["esm"],
     dts: true,
     sourcemap: true,
-    target: "node18",
+    fixedExtension: false,
+    target: "node22",
   },
 ]);

@@ -142,7 +142,7 @@ The MCP server sends tool call parameters and receives results through your AI p
 
 ## References
 
-- [Spreedly Credentials Documentation](https://docs.spreedly.com/basics/credentials/)
+- [Spreedly Credentials Documentation](https://developer.spreedly.com/docs/create-environments-and-access-secrets)
 - [How do I rotate my Access Secret?](https://support.spreedly.com/hc/en-us/articles/4401990647579-How-do-I-rotate-my-Access-Secret)
 - [Create and manage your Access Secrets](https://support.spreedly.com/hc/en-us/articles/360002679214-Create-and-manage-your-Access-Secrets)
 - [Spreedly Security & Compliance](https://www.spreedly.com/security-compliance)
