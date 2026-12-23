@@ -9,8 +9,10 @@ type OutputItem =
   | { type: "function_call"; call_id: string; name: string; arguments: string }
   | { type: "reasoning" };
 
-const { server, model, effort, systemPrompt } = JSON.parse(process.argv[2]!) as ClientRequest;
-const baseUrl = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+const { server, model, effort, maxTurns, systemPrompt } = JSON.parse(
+  process.argv[2]!,
+) as ClientRequest;
+const baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
 const apiKey = process.env.OPENAI_API_KEY;
 if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
 
@@ -57,7 +59,8 @@ async function callTool(name: string, args: string): Promise<string> {
 const input: unknown[] = [{ role: "user", content: await text(process.stdin) }];
 let output = await respond(input);
 let calls = output.filter((item) => item.type === "function_call");
-while (calls.length > 0) {
+for (let turn = 1; calls.length > 0; turn++) {
+  if (turn === maxTurns) throw new Error(`Stopped after ${maxTurns} turns`);
   input.push(...output);
   for (const call of calls) {
     const result = await callTool(call.name, call.arguments);

@@ -17,6 +17,7 @@ interface ResponsesRequest {
 const CLIENT = fileURLToPath(new URL("../../evals/clients/openai-api.ts", import.meta.url));
 
 const requests: ResponsesRequest[] = [];
+const paths: Array<string | undefined> = [];
 let replies: Array<{ status: number; body: unknown } | "drop">;
 let api: Server;
 
@@ -34,7 +35,9 @@ const run = () =>
 
 beforeEach(async () => {
   requests.length = 0;
+  paths.length = 0;
   api = createServer(async (req, res) => {
+    paths.push(req.url);
     requests.push((await json(req)) as ResponsesRequest);
     const reply = replies.shift()!;
     if (reply === "drop") {
@@ -81,6 +84,20 @@ describe("openai-api eval client", { timeout: 30_000 }, () => {
       call,
       { type: "function_call_output", call_id: "call_1", output: expect.any(String) },
     ]);
+  });
+
+  it("accepts a base URL that ends in a slash", async () => {
+    vi.stubEnv("OPENAI_BASE_URL", `${process.env.OPENAI_BASE_URL}/v1/`);
+    replies = [completed(message("Which currency?"))];
+    await run();
+    expect(paths).toEqual(["/v1/responses"]);
+  });
+
+  it("stops a model that keeps calling tools", async () => {
+    const call = { type: "function_call", call_id: "c", name: "none", arguments: "{}" };
+    replies = Array.from({ length: 25 }, () => completed(call));
+    await expect(run()).rejects.toThrow(/Stopped after 20 turns/);
+    expect(requests).toHaveLength(20);
   });
 
   it("sends the request again when the connection drops", async () => {

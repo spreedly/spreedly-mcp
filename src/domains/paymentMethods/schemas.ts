@@ -218,7 +218,11 @@ export const UpdateGratisSchema = z.strictObject({
   payment_method_token: z.string().describe("The token of the payment method"),
   payment_method: z
     .strictObject({
-      callback_url: z.string().optional().describe("URL for asynchronous transaction results"),
+      callback_url: z
+        .string()
+        .url()
+        .optional()
+        .describe("URL for asynchronous transaction results"),
       managed,
       eligible_for_card_updater: z.boolean().optional().describe("Include in Account Updater"),
       not_eligible_for_card_updater: z
@@ -229,7 +233,7 @@ export const UpdateGratisSchema = z.strictObject({
       allow_expired_date: z.boolean().optional().describe("Skip expired date validation"),
       allow_blank_date: z.boolean().optional().describe("Skip expiration date validation"),
     })
-    .describe("Fields to update (boolean flags only)"),
+    .describe("Fields to update"),
 });
 
 export const ShowPaymentMethodEventSchema = z.strictObject({

@@ -6,7 +6,9 @@ import type { ClientRequest } from "../lib/types.js";
 
 const SERVER_NAME = "spreedly";
 
-const { server, model, effort, systemPrompt } = JSON.parse(process.argv[2]!) as ClientRequest;
+const { server, model, effort, maxTurns, systemPrompt } = JSON.parse(
+  process.argv[2]!,
+) as ClientRequest;
 
 const env = { ...process.env };
 // CLAUDECODE stops Claude Code from starting inside another session
@@ -19,6 +21,7 @@ const args = [
   ["--output-format", "json"],
   ["--model", model],
   ["--effort", effort],
+  ["--max-turns", String(maxTurns)],
   "--no-session-persistence",
   ["--setting-sources", ""],
   "--strict-mcp-config",
@@ -31,7 +34,7 @@ const args = [
 
 const claude = spawn("claude", args, { env, stdio: ["inherit", "pipe", "inherit"] });
 process.on("SIGTERM", () => claude.kill());
-const [stdout] = await Promise.all([text(claude.stdout), once(claude, "close")]);
+const [stdout, [code, signal]] = await Promise.all([text(claude.stdout), once(claude, "close")]);
 
 let run: { subtype?: string; is_error?: boolean; result?: string };
 try {
@@ -39,7 +42,8 @@ try {
 } catch {
   throw new Error(`Claude Code did not return JSON: ${stdout.slice(0, 300)}`);
 }
-if (run.subtype !== "success" || run.is_error) {
-  throw new Error(`Claude Code run failed (${run.subtype}): ${run.result ?? ""}`);
+if (run.subtype !== "success" || run.is_error || run.result === undefined) {
+  throw new Error(`Claude Code run failed (${run.subtype}): ${run.result ?? "no result"}`);
 }
+if (code !== 0) throw new Error(`Claude Code exited with ${signal ?? `code ${code}`}`);
 console.log(run.result);

@@ -208,6 +208,17 @@ describe("payment method tools", () => {
       expect(result.success).toBe(true);
     });
 
+    it.each([
+      ["https://example.com/callback", true],
+      ["not a url", false],
+    ])("checks that callback_url is a URL: %s", (callback_url, valid) => {
+      const result = UpdateGratisSchema.safeParse({
+        payment_method_token: "FakePMToken_pm001",
+        payment_method: { callback_url },
+      });
+      expect(result.success).toBe(valid);
+    });
+
     it("rejects non-boolean values for update_gratis flags", () => {
       const result = UpdateGratisSchema.safeParse({
         payment_method_token: "FakePMToken_pm001",
