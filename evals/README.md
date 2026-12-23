@@ -48,6 +48,23 @@ npm run test:evals -- --scenario token-reuse
 npm run test:evals -- --help
 ```
 
+### Which evals to run
+
+While you work, run only the groups your change can affect:
+
+| You changed                                       | Run                                                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/instructions.ts`                             | Everything, because every agent reads it                                                                   |
+| An error message                                  | `error-handling` and `operator-fidelity`                                                                   |
+| A tool's description or schema                    | The groups that name the tool (search `evals/scenarios/`), plus `tool-selection` and `parameter-selection` |
+| Tool policy                                       | `policy-enforcement`                                                                                       |
+| A scenario or grader                              | The groups that use it                                                                                     |
+| Nothing the model sees, such as CI, docs or types | None                                                                                                       |
+
+To find out whether a change helps, run the same groups several times with and without it. One run of each cannot tell an improvement from chance.
+
+Before you open a pull request that changes anything the model sees, run the full suite on the final commit. Put the results in the description, with the client and model. Run it again only if a later commit changes something the model sees.
+
 ## How it works
 
 Each eval scenario:
