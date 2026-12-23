@@ -63,6 +63,8 @@ export interface ClientRequest {
   server: ServerCommand;
   model: string;
   effort: string;
+  /** Model responses allowed before the client must exit with an error. */
+  maxTurns: number;
   systemPrompt?: string | undefined;
 }
 
