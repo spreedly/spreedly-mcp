@@ -4,7 +4,7 @@ Thank you for your interest in contributing! This guide covers how to set up a l
 
 ## Prerequisites
 
-- Node.js >= 22.18
+- Node.js. `npm pkg get engines.node` prints the versions the package supports. Use the latest release of one of them: some dev tools need a newer one than the package does, and `npm install` warns if yours is too old
 - npm 11.10 or later, which applies the 7-day wait for new package versions in `.npmrc`. Older versions, including the one that comes with Node 22, ignore it
 - A Spreedly **test** environment with an environment key and access secret ([docs](https://developer.spreedly.com/docs/create-environments-and-access-secrets))
 
