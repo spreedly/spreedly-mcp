@@ -22,10 +22,16 @@ describe("gateway tools", () => {
         new Map([["POST /gateways.json", { data: fakeGateway() }]]),
       );
       const tool = findTool("spreedly_gateway_create");
-      const result = await tool.handler({ gateway_type: "test" }, { transport });
+      const result = await tool.handler(
+        { gateway_type: "test", sandbox: true, credentials: { login: "synthetic" } },
+        { transport },
+      );
       expect(result).toEqual(fakeGateway());
       expect(calls[0].method).toBe("POST");
       expect(calls[0].path).toBe("/gateways.json");
+      expect(calls[0].options?.body).toEqual({
+        gateway: { gateway_type: "test", sandbox: true, login: "synthetic" },
+      });
     });
   });
 

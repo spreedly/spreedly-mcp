@@ -22,11 +22,10 @@ export const gatewayTools: ToolDefinition[] = [
     annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
     schema: CreateGatewaySchema.shape,
     handler: async (params, { transport }) => {
-      const { gateway_type, credentials } = params as {
-        gateway_type: string;
+      const { credentials, ...gateway } = params as Record<string, unknown> & {
         credentials?: Record<string, unknown>;
       };
-      const body = { gateway: { gateway_type, ...credentials } };
+      const body = { gateway: { ...credentials, ...gateway } };
       const res = await transport.request("POST", "/gateways.json", { body });
       return res.data;
     },
@@ -69,11 +68,11 @@ export const gatewayTools: ToolDefinition[] = [
     annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     schema: UpdateGatewaySchema.shape,
     handler: async (params, { transport }) => {
-      const { gateway_token, credentials } = params as {
+      const { gateway_token, credentials, ...gateway } = params as Record<string, unknown> & {
         gateway_token: string;
         credentials?: Record<string, unknown>;
       };
-      const body = { gateway: { ...credentials } };
+      const body = { gateway: { ...credentials, ...gateway } };
       const res = await transport.request(
         "PUT",
         buildUrl("/gateways/:gateway_token.json", { path: { gateway_token } }),
@@ -197,11 +196,10 @@ export const gatewayTools: ToolDefinition[] = [
     annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: true },
     schema: GatewayStoreSchema.shape,
     handler: async (params, { transport }) => {
-      const { gateway_token, payment_method_token } = params as {
+      const { gateway_token, ...transaction } = params as Record<string, unknown> & {
         gateway_token: string;
-        payment_method_token: string;
       };
-      const body = { transaction: { payment_method_token } };
+      const body = { transaction };
       const res = await transport.request(
         "POST",
         buildUrl("/gateways/:gateway_token/store.json", { path: { gateway_token } }),

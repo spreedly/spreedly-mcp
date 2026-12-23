@@ -35,11 +35,8 @@ export class SpreedlyForbiddenError extends SpreedlyError {
 }
 
 export class SpreedlyNotFoundError extends SpreedlyError {
-  constructor(resource?: string) {
-    const msg = resource
-      ? `Resource not found: ${resource}`
-      : "The requested resource was not found.";
-    super(msg, 404);
+  constructor(message = "The requested resource was not found.") {
+    super(message, 404);
     this.name = "SpreedlyNotFoundError";
   }
 }
@@ -107,7 +104,7 @@ export function mapHttpStatusToError(
       error = new SpreedlyForbiddenError();
       break;
     case 404:
-      error = new SpreedlyNotFoundError();
+      error = new SpreedlyNotFoundError(message);
       break;
     case 408:
       error = new SpreedlyError("Request timed out.", 408);

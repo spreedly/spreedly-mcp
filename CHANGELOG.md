@@ -10,11 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** requires Node.js 22 or later. Node.js 18 and 20 are end of life
+- **Breaking:** a call with a field the tool does not list is now refused. Before, the field was ignored. If you have scripts or saved prompts, remove the extra fields. `spreedly_transaction_confirm` and `spreedly_gateway_store` no longer list some fields they used to accept, as described below
 - Minimum versions are now `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7. If you import this package as a library, update yours to match
 
 ### Fixed
 
 - CommonJS code can now `require()` this package, on Node.js 22.12 or later
+- `spreedly_gateway_verify` and `spreedly_gateway_general_credit` failed on every call because their schemas left out `gateway_token`. If `TRANSACTION_INITIATION_ENABLED` is on, agents can now issue general credits, which pay out with no earlier transaction
+- `spreedly_gateway_create` and `spreedly_gateway_update` ignored `description`, `merchant_profile_key`, and `sub_merchant_key`, and create also ignored `sandbox`. All are now sent
+- `spreedly_payment_method_delete_metadata` never sent `keys`, so it deleted nothing
+- `spreedly_transaction_confirm` sent an empty request, so it failed for every payment type. It now takes the [documented fields](https://developer.spreedly.com/reference/confirm-transactions): `state`, `message`, `payment_method`, `nonce`, `device_data`, and `username` for PayPal and Venmo, and `payment_method_token` or `credit_card` for Stripe. Its other fields, which it ignored, are gone
+- `spreedly_payment_method_create` now sends names and addresses given outside the card, `data`, and `managed`, and `spreedly_payment_method_update` also sends `managed`. Address fields such as `street` and `house_number_or_name`, `bank_name`, and Recover `custom_errors` by gateway type are also sent. All were dropped before
+- `spreedly_gateway_store` now sends `gateway_specific_fields`. It no longer accepts `retain_on_success`, `ip`, or `order_id`, which it ignored
+- A 404 now says what was not found, such as the gateway or the payment method
+- The descriptions of `bank_account_number` and `bank_routing_number` were swapped
 
 ### Security
 

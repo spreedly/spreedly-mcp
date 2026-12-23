@@ -173,12 +173,16 @@ export const paymentMethodTools: ToolDefinition[] = [
     annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     schema: DeletePaymentMethodMetadataSchema.shape,
     handler: async (params, { transport }) => {
-      const { payment_method_token } = params as { payment_method_token: string };
+      const { payment_method_token, keys } = params as {
+        payment_method_token: string;
+        keys: string[];
+      };
       const res = await transport.request(
         "DELETE",
         buildUrl("/payment_methods/:payment_method_token/metadata.json", {
           path: { payment_method_token },
         }),
+        { body: { keys } },
       );
       return res.data;
     },

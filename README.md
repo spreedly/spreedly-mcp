@@ -113,7 +113,7 @@ Only list/show tools are available. Good for dashboards, reporting, and investig
 }
 ```
 
-Enables authorizing, capturing, voiding, and refunding against existing gateways. Does not allow creating gateways or using dedicated card tokenization tools. Note: `authorize`, `purchase`, and `confirm` accept optional [pass-in PAN/CVV data](https://developer.spreedly.com/reference/authorize-1) if the merchant's Spreedly environment permits it -- see [Cardholder Data Flow](#cardholder-data-flow).
+Enables authorizing, purchasing, capturing, voiding, and refunding against existing gateways, and general credits, which pay out to a payment method with no earlier transaction. Does not allow creating gateways or using dedicated card tokenization tools. Note: `authorize`, `purchase`, and `confirm` accept optional [pass-in PAN/CVV data](https://developer.spreedly.com/reference/authorize-1) if the merchant's Spreedly environment permits it -- see [Cardholder Data Flow](#cardholder-data-flow).
 
 **Administrative setup:**
 

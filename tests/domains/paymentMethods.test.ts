@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { paymentMethodTools } from "../../src/domains/paymentMethods/tools.js";
 import { UpdateGratisSchema } from "../../src/domains/paymentMethods/schemas.js";
+import { CreditCardSchema } from "../../src/domains/commons/schemas.js";
 import { createMockTransport } from "../helpers/transport.js";
 import {
   fakePaymentMethod,
@@ -21,22 +22,45 @@ describe("payment method tools", () => {
       const { transport, calls } = createMockTransport(
         new Map([["POST /payment_methods.json", { data: fakePaymentMethod() }]]),
       );
-      await findTool("spreedly_payment_method_create").handler(
-        {
-          payment_method: {
-            credit_card: {
-              first_name: "Test",
-              last_name: "User",
-              number: "4111111111111111",
-              month: 12,
-              year: 2030,
-            },
-          },
+      const payment_method = {
+        credit_card: {
+          first_name: "Test",
+          last_name: "User",
+          number: "4111111111111111",
+          month: "12",
+          year: "2030",
         },
-        { transport },
-      );
+        managed: true,
+      };
+      await findTool("spreedly_payment_method_create").handler({ payment_method }, { transport });
       expect(calls[0].method).toBe("POST");
+      expect(calls[0].options?.body).toEqual({ payment_method });
     });
+  });
+
+  it("accepts the documented address fields on a card", () => {
+    const card = {
+      full_name: "Test User",
+      number: "4111111111111111",
+      month: "12",
+      year: "2030",
+      street: "Synthetic Way",
+      house_number_or_name: "12",
+      shipping_street: "Synthetic Way",
+      shipping_street_line2: "Apt 4",
+    };
+    expect(CreditCardSchema.parse(card)).toEqual(card);
+  });
+
+  it("deletes the named metadata keys", async () => {
+    const { transport, calls } = createMockTransport(
+      new Map([["DELETE /payment_methods/PM1/metadata.json", { data: {} }]]),
+    );
+    await findTool("spreedly_payment_method_delete_metadata").handler(
+      { payment_method_token: "PM1", keys: ["color"] },
+      { transport },
+    );
+    expect(calls[0].options?.body).toEqual({ keys: ["color"] });
   });
 
   describe("spreedly_payment_method_list", () => {
@@ -182,6 +206,17 @@ describe("payment method tools", () => {
       });
 
       expect(result.success).toBe(true);
+    });
+
+    it.each([
+      ["https://example.com/callback", true],
+      ["not a url", false],
+    ])("checks that callback_url is a URL: %s", (callback_url, valid) => {
+      const result = UpdateGratisSchema.safeParse({
+        payment_method_token: "FakePMToken_pm001",
+        payment_method: { callback_url },
+      });
+      expect(result.success).toBe(valid);
     });
 
     it("rejects non-boolean values for update_gratis flags", () => {

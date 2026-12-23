@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { TOOL_DESCRIPTIONS } from "../../security/descriptions.js";
 import { buildUrl } from "../../transport/path.js";
 import type { ToolDefinition } from "../../types/shared.js";
@@ -149,10 +150,13 @@ export const transactionTools: ToolDefinition[] = [
     annotations: { destructiveHint: true, idempotentHint: false, openWorldHint: true },
     schema: ConfirmTransactionSchema.shape,
     handler: async (params, { transport }) => {
-      const { transaction_token } = params as { transaction_token: string };
+      const { transaction_token, payment_method_token, credit_card, ...offsite } =
+        params as z.infer<typeof ConfirmTransactionSchema>;
+      const card = { payment_method_token, credit_card };
       const res = await transport.request(
         "POST",
         buildUrl("/transactions/:transaction_token/confirm.json", { path: { transaction_token } }),
+        { body: payment_method_token || credit_card ? { ...offsite, transaction: card } : offsite },
       );
       return res.data;
     },

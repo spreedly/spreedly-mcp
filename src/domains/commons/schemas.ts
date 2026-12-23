@@ -1,7 +1,39 @@
 import { z } from "zod";
 
+/** https://developer.spreedly.com/reference/order-and-pagination */
+export const SortOrderSchema = z
+  .enum(["asc", "desc"])
+  .optional()
+  .describe("Sort by creation date: asc is oldest first (default), desc is newest first");
+
+export const sinceToken = (idField = "token") =>
+  z
+    .string()
+    .optional()
+    .describe(`The ${idField} of the last item on the previous page, to get the next page`);
+
+const text = (description: string) => z.string().optional().describe(description);
+
+const AddressParts = {
+  house_number_or_name: text("House number or building name. With street, replaces address1"),
+  street: text("Street name. With house_number_or_name, replaces address1"),
+  street_line2: text("Apartment, suite or unit. Replaces address2"),
+  phone_number_country_code: text("Country calling code, e.g. '1'"),
+  phone_number_area_code: text("Phone area code, e.g. '415'"),
+};
+
+const ShippingAddressParts = {
+  shipping_house_number_or_name: AddressParts.house_number_or_name,
+  shipping_street: AddressParts.street,
+  shipping_street_line2: AddressParts.street_line2,
+  shipping_phone_number_country_code: AddressParts.phone_number_country_code,
+  shipping_phone_number_area_code: AddressParts.phone_number_area_code,
+};
+
+export const CardAddressParts = { ...AddressParts, ...ShippingAddressParts };
+
 export const ShippingAddressSchema = z
-  .object({
+  .strictObject({
     name: z.string().optional().describe("Customer full name for shipping"),
     address1: z.string().optional().describe("Shipping address line 1"),
     address2: z.string().optional().describe("Shipping address line 2"),
@@ -10,11 +42,12 @@ export const ShippingAddressSchema = z
     zip: z.string().optional().describe("Shipping zip or postal code"),
     country: z.string().optional().describe("Shipping country code"),
     phone_number: z.string().optional().describe("Shipping phone number"),
+    ...AddressParts,
   })
   .describe("Shipping address for this transaction");
 
 export const BillingAddressSchema = z
-  .object({
+  .strictObject({
     name: z.string().optional().describe("Customer full name for billing"),
     address1: z.string().optional().describe("Billing address line 1"),
     address2: z.string().optional().describe("Billing address line 2"),
@@ -23,11 +56,12 @@ export const BillingAddressSchema = z
     zip: z.string().optional().describe("Billing zip or postal code"),
     country: z.string().optional().describe("Billing country code"),
     phone_number: z.string().optional().describe("Billing phone number"),
+    ...AddressParts,
   })
   .describe("Billing address for this transaction");
 
 export const CreditCardSchema = z
-  .object({
+  .strictObject({
     number: z.string().describe("Full PAN; tokenized by Spreedly"),
     month: z.string().describe("Expiration month, e.g. '12'"),
     year: z.string().describe("4-digit expiration year, e.g. '2030'"),
@@ -59,6 +93,7 @@ export const CreditCardSchema = z
     shipping_zip: z.string().optional().describe("Shipping ZIP code"),
     shipping_country: z.string().optional().describe("Shipping country code"),
     shipping_phone_number: z.string().optional().describe("Shipping phone number"),
+    ...CardAddressParts,
   })
   .refine((data) => Boolean(data.first_name && data.last_name) || Boolean(data.full_name), {
     message: "Provide either first_name + last_name or full_name",
@@ -66,11 +101,12 @@ export const CreditCardSchema = z
   .describe("Credit card details");
 
 export const BankAccountSchema = z
-  .object({
-    bank_account_number: z.string().describe("Bank routing number"),
-    bank_routing_number: z
+  .strictObject({
+    bank_account_number: z
       .string()
       .describe("Full bank account number - sensitive, required for tokenization only"),
+    bank_name: z.string().optional().describe("Bank name"),
+    bank_routing_number: z.string().describe("Bank routing number"),
     first_name: z.string().optional().describe("Account holder first name"),
     last_name: z.string().optional().describe("Account holder last name"),
     full_name: z.string().optional().describe("Account holder full name"),
@@ -87,12 +123,12 @@ export const BankAccountSchema = z
   .describe("Bank account details");
 
 const ApplePayPaymentDataSchema = z
-  .object({
+  .strictObject({
     version: z.any().optional().describe("Version information about the payment token"),
     data: z.any().optional().describe("Encrypted payment data"),
     signature: z.any().optional().describe("Signature of the payment and header data"),
     header: z
-      .object({
+      .strictObject({
         ephemeralPublicKey: z
           .any()
           .optional()
@@ -109,7 +145,7 @@ const ApplePayPaymentDataSchema = z
   .describe("The JSON serialized paymentData property of an Apple Pay PKPaymentToken");
 
 export const ApplePaySchema = z
-  .object({
+  .strictObject({
     payment_data: ApplePayPaymentDataSchema,
     test_card_number: z
       .string()
@@ -123,7 +159,7 @@ export const ApplePaySchema = z
   );
 
 const GooglePayPaymentDataSchema = z
-  .object({
+  .strictObject({
     signature: z
       .string()
       .optional()
@@ -142,7 +178,7 @@ const GooglePayPaymentDataSchema = z
   .describe("The JSON serialized Google Pay paymentData");
 
 export const GooglePaySchema = z
-  .object({
+  .strictObject({
     payment_data: GooglePayPaymentDataSchema,
     test_card_number: z
       .string()
@@ -164,7 +200,7 @@ export const GooglePaySchema = z
   );
 
 export const ScaAuthenticationParametersSchema = z
-  .object({
+  .strictObject({
     three_ds_requestor_challenge_ind: z
       .string()
       .optional()
@@ -184,7 +220,7 @@ export const ScaAuthenticationParametersSchema = z
   .describe("Additional parameters for the Spreedly 3DS2 Global authentication flow");
 
 export const CartItemSchema = z
-  .object({
+  .strictObject({
     name: z.string().max(500).describe("Item name, max 500 chars"),
     quantity: z.number().positive().describe("Quantity purchased"),
     type: z
@@ -196,7 +232,7 @@ export const CartItemSchema = z
   .describe("Single cart line item for fraud protection checks");
 
 export const ProtectionParametersSchema = z
-  .object({
+  .strictObject({
     // Required
     delivery_method: z.string().max(50).describe("Delivery method, e.g. 'FedEx', 'email'"),
     delivery_type: z
@@ -207,7 +243,7 @@ export const ProtectionParametersSchema = z
 
     // Test-only
     test_scenario: z
-      .object({
+      .strictObject({
         scenario: z
           .enum([
             "protect_approved",
@@ -260,6 +296,13 @@ export const ProtectionParametersSchema = z
       .number()
       .optional()
       .describe("Account creation date as Unix epoch seconds (UTC)"),
+
+    billing_house_number_or_name: AddressParts.house_number_or_name,
+    billing_street: AddressParts.street,
+    billing_street_line2: AddressParts.street_line2,
+    billing_phone_number_country_code: AddressParts.phone_number_country_code,
+    billing_phone_number_area_code: AddressParts.phone_number_area_code,
+    ...ShippingAddressParts,
 
     // Billing identity — falls back to payment method when available
     billing_name: z.string().optional().describe("Full billing name; falls back to payment method"),
@@ -336,7 +379,7 @@ export const ProtectionParametersSchema = z
   );
 
 export const RecoverParamsSchema = z
-  .object({
+  .strictObject({
     gateway_tokens: z
       .array(z.string())
       .min(1)
@@ -345,8 +388,9 @@ export const RecoverParamsSchema = z
       .enum(["standard", "outage_only"])
       .optional()
       .describe("'standard' retries on any failure; 'outage_only' retries only on gateway outages"),
+    // Loose, because the Recover guide nests these fields under a gateway type
     custom_errors: z
-      .object({
+      .looseObject({
         error_codes: z.array(z.string()).optional().describe("Error codes that trigger a retry"),
         messages: z.array(z.string()).optional().describe("Error messages that trigger a retry"),
         additional_data: z
@@ -363,7 +407,7 @@ export const RecoverParamsSchema = z
   })
   .describe("Spreedly Recover config; retries a failed transaction against fallback gateways");
 
-export const CommonGatewayTransactionFields = z.object({
+export const CommonGatewayTransactionFields = z.strictObject({
   order_id: z
     .string()
     .optional()

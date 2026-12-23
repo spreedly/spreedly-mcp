@@ -273,6 +273,17 @@ describe("MCP callTool through full stack", () => {
     expect(harness.spreedlyCalls[0].path).toBe("/gateways.json");
   });
 
+  it("rejects unknown fields before issuing any transport request", async () => {
+    harness = await createMcpHarness({ ...ALL_DISABLED, transactionInitiationEnabled: true });
+    const result = await harness.client.callTool({
+      name: "spreedly_transaction_capture",
+      arguments: { transaction_token: "TX_test", amount_cents: 500 },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("amount_cents");
+    expect(harness.spreedlyCalls).toHaveLength(0);
+  });
+
   it("rejects malformed identifiers before issuing any transport request", async () => {
     harness = await createMcpHarness(ALL_DISABLED);
 
