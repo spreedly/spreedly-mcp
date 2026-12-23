@@ -11,7 +11,7 @@ Published on npm as [`@spreedly/spreedly-mcp`](https://www.npmjs.com/package/@sp
 
 ## Quick Start
 
-Requires Node.js 22 or later.
+Requires Node.js 22 or later. The same setup is in the [Spreedly MCP guide](https://developer.spreedly.com/docs/mcp).
 
 Add this to your MCP client configuration:
 
@@ -24,7 +24,11 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
   "mcpServers": {
     "spreedly": {
       "command": "npx",
-      "args": ["-y", "@spreedly/spreedly-mcp@latest"],
+      "args": [
+        "-y",
+        "--@spreedly:registry=https://registry.npmjs.org/",
+        "@spreedly/spreedly-mcp@latest"
+      ],
       "env": {
         "SPREEDLY_ENVIRONMENT_KEY": "<your-environment-key>",
         "SPREEDLY_ACCESS_SECRET": "<your-access-secret>"
@@ -43,7 +47,11 @@ Edit `.cursor/mcp.json` in your project root:
   "mcpServers": {
     "spreedly": {
       "command": "npx",
-      "args": ["-y", "@spreedly/spreedly-mcp@latest"],
+      "args": [
+        "-y",
+        "--@spreedly:registry=https://registry.npmjs.org/",
+        "@spreedly/spreedly-mcp@latest"
+      ],
       "env": {
         "SPREEDLY_ENVIRONMENT_KEY": "<your-environment-key>",
         "SPREEDLY_ACCESS_SECRET": "<your-access-secret>"
@@ -62,7 +70,11 @@ Edit `.vscode/mcp.json`:
   "servers": {
     "spreedly": {
       "command": "npx",
-      "args": ["-y", "@spreedly/spreedly-mcp@latest"],
+      "args": [
+        "-y",
+        "--@spreedly:registry=https://registry.npmjs.org/",
+        "@spreedly/spreedly-mcp@latest"
+      ],
       "env": {
         "SPREEDLY_ENVIRONMENT_KEY": "<your-environment-key>",
         "SPREEDLY_ACCESS_SECRET": "<your-access-secret>"
@@ -71,6 +83,24 @@ Edit `.vscode/mcp.json`:
   }
 }
 ```
+
+### What the command does
+
+`npx` downloads the server from npm and starts it. `-y` skips the install prompt. `--@spreedly:registry=...` makes npm download it from the public npm registry even if the open project has an `.npmrc` file that points somewhere else. `@latest` picks up new versions on its own. To choose when to update, use a version number instead, such as `@0.2.0`.
+
+### Or install it once
+
+This is shorter, starts faster, and keeps the same version and dependencies until you update. It is also safer if you open projects you do not trust, because their `.npmrc` can still affect what `npx` runs:
+
+```sh
+npm install -g @spreedly/spreedly-mcp
+```
+
+Then use `"command": "spreedly-mcp"` and remove `"args"`. Run the install command again to update.
+
+### Keep your access secret out of git
+
+`.cursor/mcp.json` and `.vscode/mcp.json` are inside your project. Do not commit them with an access secret in them.
 
 ## Getting Your Credentials
 
@@ -88,7 +118,7 @@ The server controls which tools are available through three environment variable
 | ------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PAYMENT_METHOD_TOKENIZATION_ENABLED` | `false` | Dedicated payment method tokenization tools that send raw PAN/CVV to Spreedly (`create`, `recache`)                                                                                                                           |
 | `TRANSACTION_INITIATION_ENABLED`      | `false` | Authorizing, purchasing, capturing, voiding, refunding, and other third-party actions. See [Cardholder Data Flow](#cardholder-data-flow) -- `authorize`, `purchase`, and `confirm` also accept optional pass-in PAN/CVV data. |
-| `ADMINISTRATIVE_ENABLED`              | `false` | Creating/updating gateways, environments, certificates, merchant profiles, SCA providers, sub-merchants                                                                                                                       |
+| `ADMINISTRATIVE_ENABLED`              | `false` | Creating/updating gateways, environments, certificates, merchant profiles, SCA providers, sub-merchants. Updating or retaining saved payment methods, and updating transaction metadata                                       |
 
 ### Recommended Configuration Profiles
 
@@ -125,7 +155,7 @@ Enables authorizing, purchasing, capturing, voiding, and refunding against exist
 }
 ```
 
-For initial environment setup -- creating gateways, merchant profiles, SCA providers. Disable once configuration is complete.
+For initial environment setup -- creating gateways, merchant profiles, SCA providers. Disable once configuration is complete, unless agents need to update or retain saved payment methods.
 
 **Full access:**
 
@@ -242,6 +272,14 @@ The `authorize`, `purchase`, and `confirm` tools primarily operate on existing `
 
 `spreedly_network_tokenization_card_metadata`, `spreedly_network_tokenization_token_status`
 
+## Response Format
+
+Every tool returns JSON with a `_metadata` object: `durationMs`, and when Spreedly responded, `httpStatusCode` and `requestId` (useful for support requests).
+
+Errors set `isError: true` and include an `error` object with `message` and `httpStatusCode`. `httpStatusCode` is `null` when there was no Spreedly response: either the input was blocked, or the request failed and `errorType` is `timeout`, `network`, or `internal`. Some errors add detail: `fieldErrors` (422), `transactionToken` (402, 408, or a 422 for a payment that failed), and `retryAfterMs` (429).
+
+A call to a tool that is not enabled, or with arguments that do not match the tool's schema, also sets `isError: true`, but with a plain text message instead of JSON.
+
 ## Common Workflows
 
 ### Tokenize and Charge a Card
@@ -262,7 +300,7 @@ The `authorize`, `purchase`, and `confirm` tools primarily operate on existing `
 
 ## Audit Logging
 
-When audit logging is enabled (the default), the MCP server emits structured audit log entries to **stderr** for every tool invocation. Logs use one-line JSON format for easy SIEM ingestion and comply with PCI DSS v4.0.1 Requirement 10.2.2. stderr is the [MCP-specified channel for logging](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio) — stdout is reserved for protocol traffic and must not contain non-MCP messages.
+When audit logging is enabled (the default), the MCP server emits a structured audit log entry to **stderr** each time a tool runs. A call to a tool that is not enabled, or with arguments that do not match the tool's schema, is refused before the tool runs, so it sends nothing to Spreedly and is not logged. Logs use one-line JSON format for easy SIEM ingestion and comply with PCI DSS v4.0.1 Requirement 10.2.2. stderr is the [MCP-specified channel for logging](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio) — stdout is reserved for protocol traffic and must not contain non-MCP messages.
 
 ### Example Output
 
@@ -296,7 +334,7 @@ The server emits exactly **one** audit entry per tool invocation. However, MCP h
 
 - Credentials are isolated in a closure -- never stored as object properties, never serializable
 - All inputs are sanitized for invisible Unicode characters and injection attempts
-- Error messages are redacted to prevent credential leakage
+- Results and errors are redacted to prevent credential leakage
 - Tool descriptions are static constants hardened against prompt injection
 - Audit logs never contain request/response bodies, full keys, or secrets
 - See [SECURITY.md](SECURITY.md) for vulnerability reporting

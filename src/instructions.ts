@@ -23,5 +23,5 @@ export const SERVER_INSTRUCTIONS = `Spreedly payments API: charge, authorize, ca
 
 ## Choosing a tool
 - Use void to cancel an uncaptured authorization, credit to refund a captured payment. general_credit pays out with no earlier transaction.
-- If a tool is missing, its category is off. Do not work around it. Tell the operator which setting turns it on: PAYMENT_METHOD_TOKENIZATION_ENABLED (create payment methods), TRANSACTION_INITIATION_ENABLED (move money) or ADMINISTRATIVE_ENABLED (change gateways and other records).
+- If a tool is missing, its category is off. Do not work around it. Tell the operator which setting turns it on: PAYMENT_METHOD_TOKENIZATION_ENABLED (create payment methods), TRANSACTION_INITIATION_ENABLED (move money) or ADMINISTRATIVE_ENABLED (change gateways, update or retain saved payment methods, change other records).
 `;

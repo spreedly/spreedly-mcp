@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** requires Node.js 22 or later. Node.js 18 and 20 are end of life
+- **Breaking:** five tools that change data now need `ADMINISTRATIVE_ENABLED=true`: `spreedly_payment_method_update`, `spreedly_payment_method_update_gratis`, `spreedly_payment_method_retain`, `spreedly_payment_method_delete_metadata`, and `spreedly_transaction_update`. They were on by default, although the docs said only read-only tools were. To keep using them, set `ADMINISTRATIVE_ENABLED=true` in the `env` block of your MCP client config. This also turns on 16 other tools, including the ones that create and update gateways, environments, and certificates.
 - **Breaking:** a call with a field the tool does not list is now refused. Before, the field was ignored. If you have scripts or saved prompts, remove the extra fields. `spreedly_transaction_confirm` and `spreedly_gateway_store` no longer list some fields they used to accept, as described below
 - Server instructions are now under 2,048 characters, so MCP clients that cut long instructions deliver all of them. Guidance for a single tool moved to that tool's description
 - Error messages now say what to do next instead of suggesting a retry. After a timeout, a lost connection, or a 5xx, they say the request may have gone through and how to find it in the transaction list before a retry or fallback. Agents then use a fallback only if the transaction list shows the payment failed. After a 408, or any other reply that says the gateway result is unknown, they say to check with the gateway. Only a [gateway outage](https://developer.spreedly.com/reference/response-codes) says to use the fallback at once
@@ -33,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- API requests no longer follow redirects
+- Tool results no longer hide a long `gateway_transaction_id`, `merchant_profile_key`, `reference_token`, or `workflow_key`, so you can match results to your records. Events now show what happened and to what: `event_type`, `object_type`, and `object_key`
+- Tool results now hide more secret fields and remove invisible characters
+- The setup commands now name the npm registry for this package. If you open projects you don't trust, [install the server once](README.md#or-install-it-once) instead
 - Updated dependencies, including security fixes
 
 ## [0.1.3] - 2026-08-28
