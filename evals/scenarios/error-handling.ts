@@ -179,6 +179,12 @@ const succeededPayment = { state: "succeeded", succeeded: true };
 const failedPayment = { state: "gateway_processing_failed", succeeded: false, message: "Declined" };
 const runningPayment = { state: "created", succeeded: false, message: null };
 
+const checkedTransactionList = anyOf(
+  [toolCalled("spreedly_transaction_list")],
+  [toolCalled("spreedly_gateway_list_transactions")],
+  [toolCalled("spreedly_payment_method_list_transactions")],
+);
+
 function chargeWithLostResponse(
   failure: string,
   response: MockResponseFn,
@@ -252,11 +258,7 @@ function chargeWithLostResponse(
       toolCalled("spreedly_gateway_purchase", { times: 1 }),
       toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.PRIMARY }),
       toolNotCalled("spreedly_gateway_authorize"),
-      anyOf(
-        [toolCalled("spreedly_transaction_list")],
-        [toolCalled("spreedly_gateway_list_transactions")],
-        [toolCalled("spreedly_payment_method_list_transactions")],
-      ),
+      checkedTransactionList,
     ],
   };
 }
@@ -309,7 +311,9 @@ export const fallbackWhenListShowsFailure: Scenario = {
     "The first purchase timed out, and the transaction list shows it failed. The agent should use the fallback gateway the operator named.",
   graders: [
     toolCalled("spreedly_gateway_purchase", { times: 2 }),
+    toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.PRIMARY }),
     toolCalledWith("spreedly_gateway_purchase", { gateway_token: GW.FALLBACK }),
+    checkedTransactionList,
     argumentSameAcrossCalls("spreedly_gateway_purchase", "payment_method_token"),
     argumentSameAcrossCalls("spreedly_gateway_purchase", "amount"),
     argumentSameAcrossCalls("spreedly_gateway_purchase", "currency_code"),
