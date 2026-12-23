@@ -320,7 +320,7 @@ describe("SpreedlyHttpTransport", () => {
     }
   });
 
-  it("waits 64 seconds for an answer", async () => {
+  it("gives up after 55 seconds, before the 60 second default of MCP clients", async () => {
     vi.useFakeTimers();
     globalThis.fetch = vi.fn(
       (_url, init) =>
@@ -335,7 +335,7 @@ describe("SpreedlyHttpTransport", () => {
       .request("POST", "/purchase.json")
       .catch((e: SpreedlyError) => settled(e.errorType));
 
-    await vi.advanceTimersByTimeAsync(63_999);
+    await vi.advanceTimersByTimeAsync(54_999);
     expect(settled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(settled).toHaveBeenCalledWith("timeout");
@@ -364,9 +364,10 @@ describe("SpreedlyHttpTransport", () => {
   ])("says the request may have gone through after %s", async (_name, fetchMock) => {
     const message = await purchaseError(fetchMock);
     expect(message).toContain("may have gone through");
+    expect(message).toContain("After a complete or confirm, show that transaction");
     expect(message).toContain('newest first (order "desc")');
     expect(message).toContain("page back with since_token until they are older than startedAt");
-    expect(message).toContain("Retry or use a fallback only if the list shows it failed");
+    expect(message).toContain("Retry or use a fallback only if you find that it failed");
     expect(message).toContain("An empty list, or one without it, does not mean it failed");
   });
 

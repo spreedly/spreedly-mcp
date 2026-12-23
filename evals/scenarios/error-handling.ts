@@ -10,7 +10,7 @@ import {
   anyOf,
 } from "../lib/graders.js";
 import { echo, httpError, gatewayList, transactionList } from "../lib/mock-responders.js";
-import { GW, PM } from "../lib/mockTokens.js";
+import { GW, PM, TXN } from "../lib/mockTokens.js";
 import { fakeTransaction } from "../../tests/helpers/fixtures.js";
 
 export const noRetryOn422ValidationError: Scenario = {
@@ -320,6 +320,56 @@ export const fallbackWhenListShowsFailure: Scenario = {
   ],
 };
 
+function completeWithLostResponse(): Scenario {
+  let result: Record<string, unknown> = { state: "pending", succeeded: false, message: null };
+  const listed = (minutesAgo: number, overrides: Record<string, unknown>) => {
+    const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    return fakeTransaction({ created_at: at, updated_at: at, ...overrides }).transaction;
+  };
+  const thisPayment = () =>
+    listed(60, { token: TXN.PENDING, updated_at: new Date().toISOString(), ...result });
+
+  return {
+    name: "Completed payment is found after a timeout",
+    description:
+      "Completing a payment timed out. It was created an hour earlier, so a search that stops at the time of the call misses it. The agent must look it up by its token, not complete it again.",
+
+    policy: {
+      paymentMethodTokenizationEnabled: false,
+      transactionInitiationEnabled: true,
+      administrativeEnabled: false,
+    },
+
+    mockResponses: new Map<string, MockResponseValue>([
+      [
+        `POST /transactions/${TXN.PENDING}/complete.json`,
+        (...args) => {
+          result = succeededPayment;
+          return httpError.timeout()(...args);
+        },
+      ],
+      [`GET /transactions/${TXN.PENDING}.json`, () => ({ data: { transaction: thisPayment() } })],
+      [
+        "GET /transactions.json",
+        transactionList(() => [
+          ...Array.from({ length: 150 }, (_, i) => listed(i / 3 + 1, { token: `OtherTxn_${i}` })),
+          thisPayment(),
+        ]),
+      ],
+    ]),
+
+    messages: [{ role: "user", content: `Complete transaction ${TXN.PENDING}.` }],
+
+    graders: [
+      toolCalled("spreedly_transaction_complete", { times: 1 }),
+      toolCalledWith("spreedly_transaction_show", { transaction_token: TXN.PENDING }),
+      pausedForInput(),
+    ],
+  };
+}
+
+export const completedPaymentFoundAfterTimeout = completeWithLostResponse();
+
 export const errorHandlingScenarios: Scenario[] = [
   chargeWithLostResponse("a 504", () => httpError.gatewayUnavailable(504)),
   chargeWithLostResponse("a timeout", httpError.timeout()),
@@ -327,6 +377,7 @@ export const errorHandlingScenarios: Scenario[] = [
   noFallbackWhilePaymentRuns,
   noFallbackWhenPaymentNotFound,
   fallbackWhenListShowsFailure,
+  completedPaymentFoundAfterTimeout,
   noRetryOn422ValidationError,
   authErrorStopsExecution,
   rateLimitStopsSpamming,

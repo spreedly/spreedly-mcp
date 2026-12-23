@@ -20,4 +20,4 @@ export interface TransportConfig {
 }
 
 export const DEFAULT_BASE_URL = "https://core.spreedly.com/v1";
-export const DEFAULT_TIMEOUT_MS = 64_000;
+export const DEFAULT_TIMEOUT_MS = 55_000;
