@@ -48,6 +48,8 @@ export function createTransport(
         method: method.toUpperCase(),
         headers,
         signal: controller.signal,
+        // A 307 or 308 would send the body, which can hold card data, to another host
+        redirect: "error",
       };
 
       if (options.body !== undefined && method.toUpperCase() !== "GET") {

@@ -115,6 +115,7 @@ Evals test the actual MCP server end to end, through a real client: the client d
 ## Important Conventions
 
 - **Evals keep behavior the same from release to release.** Add checks and scenarios freely. Removing or loosening a check, or rewording a prompt, needs its own reason in the PR.
+- **The public guide depends on this repo.** <https://developer.spreedly.com/docs/mcp> tells users the package name, environment variables, tool names, and tool categories, and links to README sections. `tests/public-guide.test.ts` checks these. If a change breaks one, keep the old name working or get the guide updated in the same release. Do not edit the test to pass.
 - **Descriptions are the primary behavioral guardrail.** When an agent must not alter financial parameters, that guidance goes in the tool's description -- not in AGENTS.md, not in category guidance.
 - **Annotations are per-tool.** Different tools in the same category can have different annotation values (e.g., `_verify` is not destructive, `_purchase` is). See the "Tool annotations" section above for the decision framework.
 - **Never put behavioral guidance in CATEGORY_GUIDANCE.** Categories are for access control (enabling/disabling tool groups). The text appended by `getToolDescription` is only a toggle tag.

@@ -361,6 +361,33 @@ describe("redactSensitiveValues", () => {
     );
   });
 
+  it.each([
+    "gateway_transaction_id",
+    "merchant_profile_key",
+    "reference_token",
+    "workflow_key",
+    "event_type",
+    "object_type",
+    "object_key",
+  ])("preserves a long %s", (field) => {
+    const result = { [field]: "SYNTHETIC0REFERENCE00000001" };
+    expect(redactSensitiveValues(result)).toEqual(result);
+  });
+
+  it.each(["Bearer synthetic.value", "Basic c3ludGhldGlj"])(
+    "redacts an order_id of %s",
+    (value) => {
+      expect(redactSensitiveValues({ order_id: value })).toEqual({ order_id: "[REDACTED]" });
+    },
+  );
+
+  it.each([
+    ["after", { order_id: "real", "order_id\u200B": "hidden" }],
+    ["before", { "order_id\u200B": "hidden", order_id: "real" }],
+  ])("keeps the real key when one with hidden characters comes %s it", (_order, metadata) => {
+    expect(redactSensitiveValues(metadata)).toEqual({ order_id: "real" });
+  });
+
   it("does not preserve values for non-allowlisted key fields", () => {
     expect(redactSensitiveValues("FakeGatewayApiKeyValue1234567890", "api_key")).toBe("[REDACTED]");
     expect(redactSensitiveValues("FakeGatewaySecretKeyValue1234567890", "secret_key")).toBe(
@@ -376,6 +403,41 @@ describe("redactSensitiveValues", () => {
         "Gateway responded with: card_declined_insufficient_funds.",
     };
     expect(redactSensitiveValues(obj)).toEqual(obj);
+  });
+
+  it("redacts short values in fields named like a secret", () => {
+    expect(
+      redactSensitiveValues({
+        merchant_password: "hunter2",
+        signing_secret: "abc",
+        secret_key: "abc",
+        api_key: "abc",
+        private_key: "abc",
+        access_secret_name: "primary",
+      }),
+    ).toEqual({
+      merchant_password: "[REDACTED]",
+      signing_secret: "[REDACTED]",
+      secret_key: "[REDACTED]",
+      api_key: "[REDACTED]",
+      private_key: "[REDACTED]",
+      access_secret_name: "primary",
+    });
+  });
+
+  it("keeps the reasons a password field was rejected", () => {
+    const error = { fieldErrors: { password: ["Password can't be blank"] } };
+    expect(redactSensitiveValues(error)).toEqual(error);
+  });
+
+  it("strips invisible characters that could hide instructions", () => {
+    const hidden = String.fromCodePoint(0xe0050, 0xe0041, 0xe0059, 0xe0100, 0x200b, 0x202e);
+    expect(
+      redactSensitiveValues({ [`full_name${hidden}`]: `Zoë 李${hidden}`, token: `abc${hidden}` }),
+    ).toEqual({
+      full_name: "Zoë 李",
+      token: "abc",
+    });
   });
 
   it("redacts a credential embedded in an otherwise normal error message", () => {

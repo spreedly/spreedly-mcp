@@ -31,16 +31,12 @@ const ALWAYS_ENABLED_TOOLS = [
   "spreedly_merchant_profile_show",
   "spreedly_network_tokenization_card_metadata",
   "spreedly_network_tokenization_token_status",
-  "spreedly_payment_method_delete_metadata",
   "spreedly_payment_method_list",
   "spreedly_payment_method_list_all_events",
   "spreedly_payment_method_list_events",
   "spreedly_payment_method_list_transactions",
-  "spreedly_payment_method_retain",
   "spreedly_payment_method_show",
   "spreedly_payment_method_show_event",
-  "spreedly_payment_method_update",
-  "spreedly_payment_method_update_gratis",
   "spreedly_protection_list_events",
   "spreedly_protection_show_event",
   "spreedly_protection_show_provider",
@@ -50,7 +46,6 @@ const ALWAYS_ENABLED_TOOLS = [
   "spreedly_transaction_list",
   "spreedly_transaction_show",
   "spreedly_transaction_transcript",
-  "spreedly_transaction_update",
 ];
 
 const TRANSACTION_INITIATION_TOOLS = [
@@ -87,6 +82,11 @@ const ADMINISTRATIVE_TOOLS = [
   "spreedly_sca_create_provider",
   "spreedly_sub_merchant_create",
   "spreedly_sub_merchant_update",
+  "spreedly_payment_method_delete_metadata",
+  "spreedly_payment_method_retain",
+  "spreedly_payment_method_update",
+  "spreedly_payment_method_update_gratis",
+  "spreedly_transaction_update",
 ];
 
 const PAYMENT_METHOD_TOKENIZATION_TOOLS = [
