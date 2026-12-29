@@ -120,6 +120,9 @@ function defaultParseError(error: SpreedlyError): Record<string, unknown> {
   if (error.transactionToken) {
     details.transactionToken = error.transactionToken;
   }
+  if (error.errorCode) {
+    details.errorCode = error.errorCode;
+  }
   if (error instanceof SpreedlyRateLimitError && error.retryAfterMs) {
     details.retryAfterMs = error.retryAfterMs;
   }
