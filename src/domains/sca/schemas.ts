@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AMOUNT_FORMAT } from "../commons/schemas";
 
 // Shared card-network details for SCA providers.
 const ScaCardDetailsSchema = z.strictObject({
@@ -51,7 +52,7 @@ export const ScaAuthenticateSchema = z.strictObject({
     .int()
     .positive()
     .optional()
-    .describe("Amount in cents for the transaction being authenticated (e.g., 1000 = $10.00)."),
+    .describe(`Amount of the transaction being authenticated ${AMOUNT_FORMAT}`),
   test_scenario: z
     .strictObject({
       scenario: z

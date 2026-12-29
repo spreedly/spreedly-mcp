@@ -1,4 +1,9 @@
-import { mapHttpStatusToError, SpreedlyError } from "./errors.js";
+import {
+  mapHttpStatusToError,
+  OUTCOME_UNKNOWN,
+  REQUEST_TIMED_OUT,
+  SpreedlyError,
+} from "./errors.js";
 import {
   DEFAULT_BASE_URL,
   DEFAULT_TIMEOUT_MS,
@@ -79,17 +84,17 @@ export function createTransport(
         throw error;
       }
       if (error instanceof DOMException && error.name === "AbortError") {
-        throw new SpreedlyError("Request timed out.", undefined, "timeout");
+        throw new SpreedlyError(REQUEST_TIMED_OUT, undefined, "timeout");
       }
       if (error instanceof TypeError && error.message.includes("fetch")) {
         throw new SpreedlyError(
-          "Unable to connect to the Spreedly API. Check your network connection.",
+          `Could not reach the Spreedly API, or lost the connection. ${OUTCOME_UNKNOWN}`,
           undefined,
           "network",
         );
       }
       throw new SpreedlyError(
-        "An unexpected error occurred while communicating with the Spreedly API.",
+        `Could not read the response from the Spreedly API. ${OUTCOME_UNKNOWN}`,
         undefined,
         "internal",
       );

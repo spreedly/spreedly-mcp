@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+/** https://developer.spreedly.com/docs/create-transactions */
+export const AMOUNT_FORMAT =
+  "as an integer, e.g. 1000 = $10.00. Unlike ISO 4217, Spreedly adds two zeros to currencies without decimals: 50000 charges 500 JPY. Three-decimal currencies shift three digits: 1234 charges 1.234 KWD";
+
 /** https://developer.spreedly.com/reference/order-and-pagination */
 export const SortOrderSchema = z
   .enum(["asc", "desc"])

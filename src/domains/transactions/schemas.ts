@@ -1,12 +1,17 @@
 import { z } from "zod";
-import { CreditCardSchema, SortOrderSchema, sinceToken } from "../commons/schemas";
+import { CreditCardSchema, AMOUNT_FORMAT, SortOrderSchema, sinceToken } from "../commons/schemas";
 
 export const ListTransactionsSchema = z.strictObject({
   state: z
     .enum(["succeeded", "failed", "gateway_processing_failed", "gateway_processing_result_unknown"])
     .optional()
     .describe("Filter transactions by state"),
-  count: z.string().optional().describe("Number of transactions to return"),
+  count: z
+    .string()
+    .optional()
+    .describe(
+      "Number of transactions to return. Default 20, maximum 100. Each can be 4,000 characters or more, so ask only for what you need",
+    ),
   since_token: sinceToken(),
   order: SortOrderSchema,
 });
@@ -30,7 +35,9 @@ export const CaptureTransactionSchema = z.strictObject({
     .int()
     .positive()
     .optional()
-    .describe("Amount in cents for a partial capture. Omit to capture the full authorized amount"),
+    .describe(
+      `Amount for a partial capture ${AMOUNT_FORMAT}. Omit to capture the full authorized amount`,
+    ),
   currency_code: z
     .string()
     .optional()
@@ -48,7 +55,9 @@ export const CreditTransactionSchema = z.strictObject({
     .int()
     .positive()
     .optional()
-    .describe("Amount in cents for a partial refund. Omit to refund the full transaction amount"),
+    .describe(
+      `Amount for a partial refund ${AMOUNT_FORMAT}. Omit to refund the full transaction amount`,
+    ),
   currency_code: z.string().length(3).optional().describe("ISO 4217 currency code"),
 });
 

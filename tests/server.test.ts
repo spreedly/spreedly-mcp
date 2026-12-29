@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createServer, SERVER_INSTRUCTIONS } from "../src/server.js";
+import { allTools } from "../src/domains/index.js";
+import { getToolDescription } from "../src/security/toolPolicy.js";
 import { createMockTransport } from "./helpers/transport.js";
 import type { ToolPolicyConfig } from "../src/security/toolPolicy.js";
 
@@ -53,18 +55,19 @@ describe("createServer", () => {
   });
 });
 
-describe("SERVER_INSTRUCTIONS", () => {
-  it("is a non-empty string", () => {
-    expect(typeof SERVER_INSTRUCTIONS).toBe("string");
+describe("agent guidance", () => {
+  // The smallest cut we know of: Claude Code before v2.1.296.
+  const CLIENT_LIMIT = 2048;
+
+  it("fits server instructions within what clients deliver", () => {
     expect(SERVER_INSTRUCTIONS.length).toBeGreaterThan(100);
+    expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(CLIENT_LIMIT);
   });
 
-  it("contains key sections for consuming agents", () => {
-    expect(SERVER_INSTRUCTIONS).toContain("Terminology");
-    expect(SERVER_INSTRUCTIONS).toContain("Error Handling");
-    expect(SERVER_INSTRUCTIONS).toContain("Tool Access Policy");
-    expect(SERVER_INSTRUCTIONS).toContain("Should I Reuse a Token");
-    expect(SERVER_INSTRUCTIONS).toContain("Common Workflows");
-    expect(SERVER_INSTRUCTIONS).toContain("Amount Format");
-  });
+  it.each(allTools.map((tool) => [tool.name, getToolDescription(tool)]))(
+    "fits the %s description within what clients deliver",
+    (_name, description) => {
+      expect(description.length).toBeLessThanOrEqual(CLIENT_LIMIT);
+    },
+  );
 });

@@ -58,7 +58,15 @@ src/
 
 **Categories are purely access control** (`src/security/toolPolicy.ts`): `TOOL_CATEGORIES` maps tool names to one of four categories. `CATEGORY_GUIDANCE` only contains toggle tags like `[Enabled by TRANSACTION_INITIATION_ENABLED=true]` -- it does NOT contain behavioral guidance. Behavioral guidance belongs in per-tool descriptions.
 
-**Server instructions** (`src/instructions.ts`): The `SERVER_INSTRUCTIONS` constant is passed to the MCP SDK's `instructions` option during server creation. It provides high-level guidance (terminology, token reuse, workflows, best practices) to consuming agents. This is the MCP-native equivalent of a system prompt.
+**Server instructions** (`src/instructions.ts`): The `SERVER_INSTRUCTIONS` constant is passed to the MCP SDK's `instructions` option during server creation. It holds the rules that span tools, most important first. Clients can cut it (Claude Code keeps 4,096 characters, and older versions 2,048) or ignore it, so a test keeps it and every tool description within 2,048.
+
+**Where agent guidance goes:**
+
+- A rule that spans tools: `src/instructions.ts`
+- When to use one tool, and what not to do with it: its description in `src/security/descriptions.ts`
+- Units, formats, and pagination: the parameter's `.describe()` in `schemas.ts`
+- What to do about one failure: the error message in `src/transport/errors.ts`
+- A safety rule, such as never repeating a successful charge: both the instructions and the description of every tool it covers
 
 ### Adding a New Tool
 
