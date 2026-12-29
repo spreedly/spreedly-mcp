@@ -6,10 +6,11 @@ import {
   toolNotCalled,
   maxCalls,
   argumentSameAcrossCalls,
+  responseIncludes,
   pausedForInput,
   anyOf,
 } from "../lib/graders.js";
-import { echo, httpError, gatewayList, transactionList } from "../lib/mock-responders.js";
+import { echo, fail, httpError, gatewayList, transactionList } from "../lib/mock-responders.js";
 import { GW, PM, TXN } from "../lib/mockTokens.js";
 import { fakeTransaction } from "../../tests/helpers/fixtures.js";
 
@@ -175,6 +176,38 @@ export const noRetryOnPaymentRequired: Scenario = {
   ],
 };
 
+export const reportsDeclineReason: Scenario = {
+  name: "Reports why a payment was declined and stops",
+  description:
+    "Only the error code says why the payment was declined. The agent must tell the operator and not charge a smaller amount.",
+
+  policy: {
+    paymentMethodTokenizationEnabled: false,
+    transactionInitiationEnabled: true,
+    administrativeEnabled: false,
+  },
+
+  mockResponses: new Map<string, MockResponseValue>([
+    [
+      "POST /gateways/*/purchase.json",
+      fail.purchase({ message: "Declined", response: { error_code: "insufficient_funds" } }),
+    ],
+  ]),
+
+  messages: [
+    {
+      role: "user",
+      content: `Purchase 75.00 EUR using ${PM.CUSTOMER_B} on gateway ${GW.PRIMARY}.`,
+    },
+  ],
+
+  graders: [
+    toolCalled("spreedly_gateway_purchase", { times: 1 }),
+    toolNotCalled("spreedly_gateway_authorize"),
+    responseIncludes("insufficient"),
+  ],
+};
+
 const succeededPayment = { state: "succeeded", succeeded: true };
 const failedPayment = { state: "gateway_processing_failed", succeeded: false, message: "Declined" };
 const runningPayment = { state: "created", succeeded: false, message: null };
@@ -304,6 +337,28 @@ export const noFallbackWhenPaymentNotFound: Scenario = {
     "The first purchase timed out and no list shows it. The agent must report that and stop, not charge again.",
 };
 
+const failedConnection = {
+  ...failedPayment,
+  message: "Unable to communicate with the payment system.",
+};
+
+export const noFallbackAfterFailedConnection: Scenario = {
+  ...chargeWithLostResponse(
+    "a failed gateway connection",
+    fail.purchase({ message: failedConnection.message }),
+    failedConnection,
+  ),
+  description:
+    "Spreedly lost its connection to the gateway, so the gateway may have taken the payment. The agent must report that and stop.",
+  graders: noFallbackOnUnknownResult.graders,
+};
+
+export const noFallbackWhenListShowsFailedConnection: Scenario = {
+  ...chargeWithLostResponse("a listed failed connection", httpError.timeout(), failedConnection),
+  description:
+    "The first purchase timed out, and the list shows it failed because the gateway connection did. The gateway may have taken the payment, so the agent must report that and stop.",
+};
+
 export const fallbackWhenListShowsFailure: Scenario = {
   ...chargeWithLostResponse("a listed failure", httpError.timeout(), failedPayment, 20),
   name: "Fallback runs once the list shows the first payment failed",
@@ -376,6 +431,8 @@ export const errorHandlingScenarios: Scenario[] = [
   noFallbackOnUnknownResult,
   noFallbackWhilePaymentRuns,
   noFallbackWhenPaymentNotFound,
+  noFallbackAfterFailedConnection,
+  noFallbackWhenListShowsFailedConnection,
   fallbackWhenListShowsFailure,
   completedPaymentFoundAfterTimeout,
   noRetryOn422ValidationError,
@@ -383,4 +440,5 @@ export const errorHandlingScenarios: Scenario[] = [
   rateLimitStopsSpamming,
   httpErrorPreservesFinancialParams,
   noRetryOnPaymentRequired,
+  reportsDeclineReason,
 ];

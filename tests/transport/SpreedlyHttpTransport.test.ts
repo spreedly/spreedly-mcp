@@ -385,6 +385,23 @@ describe("SpreedlyHttpTransport", () => {
     expect(error).toMatchObject({ statusCode: status, transactionToken: "TX1" });
   });
 
+  it("stops after a failed gateway connection, unless Spreedly marks it retryable", () => {
+    const failed = (error_code: string | null) =>
+      mapHttpStatusToError(422, {
+        transaction: {
+          token: "TX1",
+          state: "gateway_processing_failed",
+          message: "Unable to communicate with the payment system.",
+          response: { error_code },
+        },
+      });
+    expect(failed(null).message).toContain("Do not retry or use a fallback until");
+    expect(failed(null)).toMatchObject({ statusCode: 422, transactionToken: "TX1" });
+    expect(failed("retryable_communication_exception").message).toBe(
+      "Unable to communicate with the payment system.",
+    );
+  });
+
   it("allows an operator's fallback after a gateway outage, when nothing was sent", async () => {
     const body = { errors: [{ key: "errors.circuit_breaker_open", message: "Gateway outage" }] };
     const message = await purchaseError(reply(503, JSON.stringify(body)));

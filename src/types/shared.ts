@@ -18,7 +18,7 @@ export interface ToolDefinition {
    * Optional per-tool hook to extract structured fields from a SpreedlyError.
    * Return value is merged into the agent-facing error output alongside
    * `httpStatusCode` and `message`. When omitted, the default parser extracts
-   * `fieldErrors`, `transactionToken`, and `retryAfterMs` from typed error
+   * `fieldErrors`, `transactionToken`, `errorCode`, and `retryAfterMs` from typed error
    * subclass properties.
    */
   parseError?: (error: SpreedlyError) => Record<string, unknown>;

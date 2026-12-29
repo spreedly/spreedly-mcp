@@ -542,7 +542,10 @@ describe("MCP error data capture from Spreedly API", () => {
 
   it("surfaces why a payment failed, with its transactionToken", async () => {
     const message = "Unable to process the purchase transaction.";
-    const data = { transaction: { token: "FakeTxToken_failed", succeeded: false, message } };
+    const response = { error_code: "insufficient_funds", error_detail: "raw gateway text" };
+    const data = {
+      transaction: { token: "FakeTxToken_failed", succeeded: false, message, response },
+    };
     harness = await createMcpHarness(
       { ...ALL_DISABLED, transactionInitiationEnabled: true },
       new Map([["POST /gateways/GW_test/purchase.json", { data, status: 422 }]]),
@@ -558,10 +561,11 @@ describe("MCP error data capture from Spreedly API", () => {
       },
     });
 
-    expect(parseError(result).error).toMatchObject({
+    expect(parseError(result).error).toEqual({
       httpStatusCode: 422,
       message,
       transactionToken: "FakeTxToken_failed",
+      errorCode: "insufficient_funds",
     });
   });
 

@@ -1,5 +1,5 @@
 export const OUTCOME_UNKNOWN =
-  'The request may have gone through. If it moves money, look for it before a retry or fallback. After a complete or confirm, show that transaction. Otherwise, list the transactions of its payment method, or all transactions, newest first (order "desc"), and page back with since_token until they are older than startedAt in _metadata. Retry or use a fallback only if you find that it failed. An empty list, or one without it, does not mean it failed, because it can still go through. In that case, or if it shows any other state, report this and stop.';
+  'The request may have gone through. If it moves money, look for it before a retry or fallback. After a complete or confirm, show that transaction. Otherwise, list the transactions of its payment method, or all transactions, newest first (order "desc"), and page back with since_token until they are older than startedAt in _metadata. Retry or use a fallback only if you find that it failed, and not with the message "Unable to communicate with the payment system." An empty list, or one without it, does not mean it failed, because it can still go through. In that case, or if it shows that message or any other state, report this and stop.';
 
 export const REQUEST_TIMED_OUT = `Request timed out. ${OUTCOME_UNKNOWN}`;
 
@@ -7,6 +7,7 @@ export class SpreedlyError extends Error {
   readonly statusCode?: number | undefined;
   readonly errorType?: "timeout" | "network" | "internal" | undefined;
   transactionToken?: string | undefined;
+  errorCode?: string | undefined;
   requestId?: string | undefined;
   responseBody?: unknown;
 
@@ -104,7 +105,9 @@ export function mapHttpStatusToError(
 ): SpreedlyError {
   const message = extractErrorMessage(body);
 
-  const resultUnknown = extractTransaction(body)?.state === "gateway_processing_result_unknown";
+  const transaction = extractTransaction(body);
+  const errorCode = extractErrorCode(transaction);
+  const resultUnknown = isResultUnknown(transaction, errorCode);
 
   let error: SpreedlyError;
   switch (resultUnknown ? 408 : status) {
@@ -147,9 +150,22 @@ export function mapHttpStatusToError(
           : new SpreedlyError(message || `Unexpected API response (HTTP ${status}).`, status);
       break;
   }
+  error.errorCode = errorCode;
   error.requestId = requestId;
   error.responseBody = body;
   return error;
+}
+
+/**
+ * After a connection error, the gateway may have taken the payment: https://developer.spreedly.com/reference/response-codes
+ * Recover always retries this one code: https://developer.spreedly.com/docs/gateway-error-code-mapping
+ */
+function isResultUnknown(transaction?: Record<string, unknown>, errorCode?: string): boolean {
+  if (transaction?.state === "gateway_processing_result_unknown") return true;
+  return (
+    transaction?.message === "Unable to communicate with the payment system." &&
+    errorCode !== "retryable_communication_exception"
+  );
 }
 
 /** https://developer.spreedly.com/reference/response-codes */
@@ -236,6 +252,11 @@ function extractTransactionToken(body: unknown): string | undefined {
   }
   const token = extractTransaction(body)?.token;
   return typeof token === "string" ? token : undefined;
+}
+
+function extractErrorCode(transaction?: Record<string, unknown>): string | undefined {
+  const response = transaction?.response as { error_code?: unknown } | null | undefined;
+  return typeof response?.error_code === "string" ? response.error_code : undefined;
 }
 
 /** A failed payment comes back as a 422 with the whole transaction as its body. */
