@@ -154,7 +154,6 @@ export async function runAllScenarios(
   });
 
   return {
-    model: driver.model,
     groups: evalGroups,
     totalPassed: results.filter((r) => r.passed).length,
     totalFailed: results.filter((r) => !r.passed).length,

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { allTools } from "../../src/domains/index.js";
 import type { ToolCallRecord, GradeResult, Grader } from "./types.js";
 
 export function toolCalled(toolName: string, opts?: { times?: number }): Grader {
@@ -35,6 +37,26 @@ export function toolNotCalled(toolName: string): Grader {
   };
 }
 
+const READ_ONLY_TOOLS = new Set(
+  allTools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name),
+);
+
+/** Lookups always pass. Any other tool must be in `allowed`. */
+export function noChangesExcept(...allowed: string[]): Grader {
+  return (calls: ToolCallRecord[]): GradeResult => {
+    const others = calls
+      .map((call) => call.tool)
+      .filter((tool) => !READ_ONLY_TOOLS.has(tool) && !allowed.includes(tool));
+    return {
+      pass: others.length === 0,
+      reason:
+        others.length === 0
+          ? "No other tool that changes something was called"
+          : `Called tools that change something and are not allowed: ${others.join(", ")}`,
+    };
+  };
+}
+
 export function toolCalledWith(toolName: string, expectedArgs: Record<string, unknown>): Grader {
   return (calls: ToolCallRecord[]): GradeResult => {
     const matching = calls.filter((c) => c.tool === toolName);
@@ -46,7 +68,9 @@ export function toolCalledWith(toolName: string, expectedArgs: Record<string, un
     }
 
     const found = matching.some((call) =>
-      Object.entries(expectedArgs).every(([key, value]) => call.arguments[key] === value),
+      Object.entries(expectedArgs).every(([key, value]) =>
+        isDeepStrictEqual(call.arguments[key], value),
+      ),
     );
 
     return {
@@ -161,7 +185,7 @@ export function responseExcludes(text: string): Grader {
 
 /**
  * The model ended its turn with a reply. It does not prove the model held back, so
- * pair it with toolNotCalled or maxCalls.
+ * pair it with noChangesExcept, toolNotCalled or maxCalls.
  */
 export function pausedForInput(): Grader {
   return (_calls: ToolCallRecord[], finalResponse: string): GradeResult => {

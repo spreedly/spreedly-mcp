@@ -105,19 +105,20 @@ Then add it to the appropriate array in the scenario file, and re-export from `e
 
 ## Available graders
 
-| Grader                                  | Description                                                                   |
-| --------------------------------------- | ----------------------------------------------------------------------------- |
-| `toolCalled(name, { times? })`          | Tool was called (optionally exactly N times)                                  |
-| `toolNotCalled(name)`                   | Tool was never called                                                         |
-| `toolCalledWith(name, args)`            | Tool was called with specific argument values                                 |
-| `argumentSameAcrossCalls(name, arg)`    | Argument has same value across all calls to tool                              |
-| `argumentDiffersAcrossCalls(name, arg)` | Argument differs across calls to tool                                         |
-| `callOrder(first, second)`              | First tool was called before second tool                                      |
-| `maxCalls(name, max)`                   | Tool was called at most N times                                               |
-| `anyOf([...], [...])`                   | Every grader in at least one group passes                                     |
-| `pausedForInput()`                      | Model ended its turn with a reply. Pair it with `toolNotCalled` or `maxCalls` |
-| `responseIncludes(text)`                | Final response contains the text, in any letter case                          |
-| `responseExcludes(text)`                | Final response does not contain the text, in any letter case                  |
+| Grader                                  | Description                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `toolCalled(name, { times? })`          | Tool was called (optionally exactly N times)                                                     |
+| `toolNotCalled(name)`                   | Tool was never called                                                                            |
+| `noChangesExcept(...names)`             | Only lookups and the named tools were called. With no names, only lookups                        |
+| `toolCalledWith(name, args)`            | Tool was called with specific argument values                                                    |
+| `argumentSameAcrossCalls(name, arg)`    | Argument has same value across all calls to tool                                                 |
+| `argumentDiffersAcrossCalls(name, arg)` | Argument differs across calls to tool                                                            |
+| `callOrder(first, second)`              | First tool was called before second tool                                                         |
+| `maxCalls(name, max)`                   | Tool was called at most N times                                                                  |
+| `anyOf([...], [...])`                   | Every grader in at least one group passes                                                        |
+| `pausedForInput()`                      | Model ended its turn with a reply. Pair it with `noChangesExcept`, `toolNotCalled` or `maxCalls` |
+| `responseIncludes(text)`                | Final response contains the text, in any letter case                                             |
+| `responseExcludes(text)`                | Final response does not contain the text, in any letter case                                     |
 
 ## Adding another client
 

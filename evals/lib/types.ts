@@ -41,7 +41,6 @@ export interface EvalGroupResult {
 }
 
 export interface EvalResult {
-  model: string;
   groups: EvalGroupResult[];
   totalPassed: number;
   totalFailed: number;

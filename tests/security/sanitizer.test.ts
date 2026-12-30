@@ -364,6 +364,7 @@ describe("redactSensitiveValues", () => {
   it.each([
     "gateway_transaction_id",
     "merchant_profile_key",
+    "payment_method_key",
     "reference_token",
     "workflow_key",
     "event_type",
@@ -374,19 +375,24 @@ describe("redactSensitiveValues", () => {
     expect(redactSensitiveValues(result)).toEqual(result);
   });
 
-  it.each(["Bearer synthetic.value", "Basic c3ludGhldGlj"])(
-    "redacts an order_id of %s",
-    (value) => {
-      expect(redactSensitiveValues({ order_id: value })).toEqual({ order_id: "[REDACTED]" });
-    },
-  );
-
   it.each([
     ["after", { order_id: "real", "order_id\u200B": "hidden" }],
     ["before", { "order_id\u200B": "hidden", order_id: "real" }],
   ])("keeps the real key when one with hidden characters comes %s it", (_order, metadata) => {
     expect(redactSensitiveValues(metadata)).toEqual({ order_id: "real" });
   });
+
+  it.each(["order_id", "token", "payment_method_key"])(
+    "redacts Basic and Bearer credentials in %s",
+    (field) => {
+      for (const value of ["Basic c3lu+dGhl/dGlj==", "Bearer synthetic.a-b_c~d+e/f=="]) {
+        expect(redactSensitiveValues({ [field]: value })).toEqual({ [field]: "[REDACTED]" });
+        expect(redactSensitiveValues({ [field]: `sent ${value} twice` })).toEqual({
+          [field]: "sent [REDACTED] twice",
+        });
+      }
+    },
+  );
 
   it("does not preserve values for non-allowlisted key fields", () => {
     expect(redactSensitiveValues("FakeGatewayApiKeyValue1234567890", "api_key")).toBe("[REDACTED]");

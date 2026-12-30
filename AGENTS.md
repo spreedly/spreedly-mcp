@@ -102,7 +102,8 @@ Three test layers, each with a distinct role:
 
 ### Eval Architecture
 
-- `evals/run.ts` -- command line entry point and results output
+- `evals/run.ts` -- command line entry point
+- `evals/lib/format.ts` -- the results it prints
 - `evals/server.ts` -- the real MCP server over stdio with one scenario's mock responses. Records `tools/list` and every `tools/call`
 - `evals/clients/` -- one script per client (`claude-code`, `openai-api`). The file name is the `--client` name, and only these files know about a vendor
 - `evals/lib/runner.ts` -- runs the client against the server for each scenario, then grades the recording. A run where the client never loaded the tools, or returned nothing, is an error and never a pass
