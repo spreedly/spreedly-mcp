@@ -385,7 +385,12 @@ describe("redactSensitiveValues", () => {
   it.each(["order_id", "token", "payment_method_key"])(
     "redacts Basic and Bearer credentials in %s",
     (field) => {
-      for (const value of ["Basic c3lu+dGhl/dGlj==", "Bearer synthetic.a-b_c~d+e/f=="]) {
+      for (const value of [
+        "Basic c3lu+dGhl/dGlj==",
+        "basic c3ludGhldGlj",
+        "Bearer synthetic.a-b_c~d+e/f==",
+        "BEARER synthetic.value",
+      ]) {
         expect(redactSensitiveValues({ [field]: value })).toEqual({ [field]: "[REDACTED]" });
         expect(redactSensitiveValues({ [field]: `sent ${value} twice` })).toEqual({
           [field]: "sent [REDACTED] twice",

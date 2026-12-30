@@ -134,7 +134,7 @@ export function sanitizeParams(params: Record<string, unknown>): Record<string, 
   return result;
 }
 
-const AUTH_HEADER_PATTERNS = [/Basic\s+[A-Za-z0-9+/=]+/g, /Bearer\s+[A-Za-z0-9._~+/=-]+/g];
+const AUTH_HEADER_PATTERNS = [/Basic\s+[A-Za-z0-9+/=]+/gi, /Bearer\s+[A-Za-z0-9._~+/=-]+/gi];
 const LONG_STRING_PATTERN = /[A-Za-z0-9+/]{20,}={0,2}/g;
 
 /**
