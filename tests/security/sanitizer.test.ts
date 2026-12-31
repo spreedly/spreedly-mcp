@@ -386,8 +386,8 @@ describe("redactSensitiveValues", () => {
     "redacts Basic and Bearer credentials in %s",
     (field) => {
       for (const value of [
-        "Basic c3lu+dGhl/dGlj==",
-        "basic c3ludGhldGlj",
+        "Basic c3luOnRoZXRpYw==",
+        "basic c3luOnRoZXRpYw",
         "Bearer synthetic.a-b_c~d+e/f==",
         "BEARER synthetic.value",
       ]) {
@@ -398,6 +398,53 @@ describe("redactSensitiveValues", () => {
       }
     },
   );
+
+  it.each([
+    ["Basic dXNlcjpwYXNz", "[REDACTED]"],
+    ["Basic YTpi", "[REDACTED]"],
+    ["Basic OmE=", "[REDACTED]"],
+    ["Basic Og==", "[REDACTED]"],
+    // ":~~?~~>" in base64, then in base64url
+    ["Basic On5+P35+Pg==", "[REDACTED]"],
+    ["Basic On5-P35-Pg", "[REDACTED]"],
+    ["Failed with Basic dXNlcjpwYXNz", "Failed with [REDACTED]"],
+    ["Basic dXNlcjpwYXNz was refused", "[REDACTED] was refused"],
+    [
+      "Authorization: Basic dXNlcjpwYXNz\r\nAccept: */*",
+      "Authorization: [REDACTED]\r\nAccept: */*",
+    ],
+    ['{"auth":"Basic dXNlcjpwYXNz","amount":100}', '{"auth":"[REDACTED]","amount":100}'],
+    // A real login that looks like a word: ":yr" in base64
+    ["Basic Only", "[REDACTED]"],
+    // These decode to bytes with no colon, so they are not logins
+    ["Our monthly basic plan for new stores", "Our monthly basic plan for new stores"],
+    ["Basic John", "Basic John"],
+    ["Basic", "Basic"],
+  ])("redacts a Basic credential in %j", (value, expected) => {
+    expect(redactSensitiveValues(value, "description")).toBe(expected);
+  });
+
+  it.each([
+    ["Bearer abcd1234", "[REDACTED]"],
+    ["Bearer a", "[REDACTED]"],
+    ["Bearer header.payload.signature", "[REDACTED]"],
+    ["Bearer a-b.c_d~e+f/g==", "[REDACTED]"],
+    ["Failed with Bearer abcd1234", "Failed with [REDACTED]"],
+    ["Bearer abcd1234 was refused", "[REDACTED] was refused"],
+    ["Authorization: Bearer abcd1234\r\nAccept: */*", "Authorization: [REDACTED]\r\nAccept: */*"],
+    ['{"auth":"Bearer abcd1234","amount":100}', '{"auth":"[REDACTED]","amount":100}'],
+    // A token can be any word, so words are hidden too
+    ["Card bearer John Smith", "Card [REDACTED] Smith"],
+    ["Bearer", "Bearer"],
+  ])("redacts a Bearer token in %j", (value, expected) => {
+    expect(redactSensitiveValues(value, "description")).toBe(expected);
+  });
+
+  it("redacts Basic and Bearer credentials in the same string", () => {
+    expect(
+      redactSensitiveValues("Sent Bearer abcd1234, then Basic dXNlcjpwYXNz twice", "description"),
+    ).toBe("Sent [REDACTED], then [REDACTED] twice");
+  });
 
   it("does not preserve values for non-allowlisted key fields", () => {
     expect(redactSensitiveValues("FakeGatewayApiKeyValue1234567890", "api_key")).toBe("[REDACTED]");

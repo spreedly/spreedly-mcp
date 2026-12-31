@@ -134,7 +134,9 @@ export function sanitizeParams(params: Record<string, unknown>): Record<string, 
   return result;
 }
 
-const AUTH_HEADER_PATTERNS = [/Basic\s+[A-Za-z0-9+/=]+/gi, /Bearer\s+[A-Za-z0-9._~+/=-]+/gi];
+const BASIC_PATTERN = /Basic\s+([\w.~+/=-]+)/gi;
+// RFC 6750: one or more characters. This also hides words, as in "bearer token"
+const BEARER_PATTERN = /Bearer\s+[\w.~+/=-]+/gi;
 const LONG_STRING_PATTERN = /[A-Za-z0-9+/]{20,}={0,2}/g;
 
 /**
@@ -176,11 +178,18 @@ function isSafeIdentifierField(fieldName?: string): boolean {
   return fieldName !== undefined && SAFE_IDENTIFIER_FIELDS.has(fieldName);
 }
 
+/** RFC 7617: base64 of "user:password", so the "plan" in "basic plan" is not one. It has no colon. */
+function isBasicCredential(value: string): boolean {
+  return Buffer.from(value, "base64").includes(":");
+}
+
 function redactString(value: string, isSafeIdentifier: boolean): string {
-  const patterns = isSafeIdentifier
-    ? AUTH_HEADER_PATTERNS
-    : [...AUTH_HEADER_PATTERNS, LONG_STRING_PATTERN];
-  return patterns.reduce((result, pattern) => result.replace(pattern, "[REDACTED]"), value);
+  const redacted = value
+    .replace(BASIC_PATTERN, (match, credential: string) =>
+      isBasicCredential(credential) ? "[REDACTED]" : match,
+    )
+    .replace(BEARER_PATTERN, "[REDACTED]");
+  return isSafeIdentifier ? redacted : redacted.replace(LONG_STRING_PATTERN, "[REDACTED]");
 }
 
 /**
