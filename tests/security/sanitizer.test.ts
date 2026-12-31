@@ -364,6 +364,7 @@ describe("redactSensitiveValues", () => {
   it.each([
     "gateway_transaction_id",
     "merchant_profile_key",
+    "payment_method_key",
     "reference_token",
     "workflow_key",
     "event_type",
@@ -374,18 +375,75 @@ describe("redactSensitiveValues", () => {
     expect(redactSensitiveValues(result)).toEqual(result);
   });
 
-  it.each(["Bearer synthetic.value", "Basic c3ludGhldGlj"])(
-    "redacts an order_id of %s",
-    (value) => {
-      expect(redactSensitiveValues({ order_id: value })).toEqual({ order_id: "[REDACTED]" });
-    },
-  );
-
   it.each([
     ["after", { order_id: "real", "order_id\u200B": "hidden" }],
     ["before", { "order_id\u200B": "hidden", order_id: "real" }],
   ])("keeps the real key when one with hidden characters comes %s it", (_order, metadata) => {
     expect(redactSensitiveValues(metadata)).toEqual({ order_id: "real" });
+  });
+
+  it.each(["order_id", "token", "payment_method_key"])(
+    "redacts Basic and Bearer credentials in %s",
+    (field) => {
+      for (const value of [
+        "Basic c3luOnRoZXRpYw==",
+        "basic c3luOnRoZXRpYw",
+        "Bearer synthetic.a-b_c~d+e/f==",
+        "BEARER synthetic.value",
+      ]) {
+        expect(redactSensitiveValues({ [field]: value })).toEqual({ [field]: "[REDACTED]" });
+        expect(redactSensitiveValues({ [field]: `sent ${value} twice` })).toEqual({
+          [field]: "sent [REDACTED] twice",
+        });
+      }
+    },
+  );
+
+  it.each([
+    ["Basic dXNlcjpwYXNz", "[REDACTED]"],
+    ["Basic YTpi", "[REDACTED]"],
+    ["Basic OmE=", "[REDACTED]"],
+    ["Basic Og==", "[REDACTED]"],
+    // ":~~?~~>" in base64, then in base64url
+    ["Basic On5+P35+Pg==", "[REDACTED]"],
+    ["Basic On5-P35-Pg", "[REDACTED]"],
+    ["Failed with Basic dXNlcjpwYXNz", "Failed with [REDACTED]"],
+    ["Basic dXNlcjpwYXNz was refused", "[REDACTED] was refused"],
+    [
+      "Authorization: Basic dXNlcjpwYXNz\r\nAccept: */*",
+      "Authorization: [REDACTED]\r\nAccept: */*",
+    ],
+    ['{"auth":"Basic dXNlcjpwYXNz","amount":100}', '{"auth":"[REDACTED]","amount":100}'],
+    // A real login that looks like a word: ":yr" in base64
+    ["Basic Only", "[REDACTED]"],
+    // These decode to bytes with no colon, so they are not logins
+    ["Our monthly basic plan for new stores", "Our monthly basic plan for new stores"],
+    ["Basic John", "Basic John"],
+    ["Basic", "Basic"],
+  ])("redacts a Basic credential in %j", (value, expected) => {
+    expect(redactSensitiveValues(value, "description")).toBe(expected);
+  });
+
+  it.each([
+    ["Bearer abcd1234", "[REDACTED]"],
+    ["Bearer a", "[REDACTED]"],
+    ["Bearer header.payload.signature", "[REDACTED]"],
+    ["Bearer a-b.c_d~e+f/g==", "[REDACTED]"],
+    ["Failed with Bearer abcd1234", "Failed with [REDACTED]"],
+    ["Bearer abcd1234 was refused", "[REDACTED] was refused"],
+    ["Authorization: Bearer abcd1234\r\nAccept: */*", "Authorization: [REDACTED]\r\nAccept: */*"],
+    ['{"auth":"Bearer abcd1234","amount":100}', '{"auth":"[REDACTED]","amount":100}'],
+    // A token can be any word, so words are hidden too
+    ["Card bearer John Smith", "Card [REDACTED] Smith"],
+    ["Bearer", "Bearer"],
+  ])("redacts a Bearer token in %j", (value, expected) => {
+    expect(redactSensitiveValues(value, "description")).toBe(expected);
+  });
+
+  it("redacts Basic and Bearer credentials in the same string", () => {
+    expect(
+      redactSensitiveValues("Sent Bearer abcd1234, then Basic dXNlcjpwYXNz twice", "description"),
+    ).toBe("Sent [REDACTED], then [REDACTED] twice");
   });
 
   it("does not preserve values for non-allowlisted key fields", () => {

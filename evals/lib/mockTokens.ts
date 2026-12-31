@@ -47,3 +47,7 @@ export const TXN = {
   AUTH_THEN_CAPTURE: "Uz3k45rUvW2hPwLq7YzK",
   PENDING: "Va4k56sVwX3hPwLq8YzK",
 } as const;
+
+export const SCA_PROVIDER = "Wb5k67tVwY4hPwLq9YzK";
+export const MERCHANT_PROFILE = "Xc6k78vWxZ5hPwMq2YzK";
+export const SUB_MERCHANT = "Yd7k89wXyA6hPwNq3YzK";

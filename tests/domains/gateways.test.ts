@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { z } from "zod";
 import { gatewayTools } from "../../src/domains/gateways/tools.js";
 import { createMockTransport } from "../helpers/transport.js";
 import {
@@ -137,6 +138,34 @@ describe("gateway tools", () => {
       );
     });
   });
+
+  it.each(["authorize", "purchase", "verify"])(
+    "%s sends what a 3DS2 web payment needs",
+    async (operation) => {
+      const { transport, calls } = createMockTransport(
+        new Map([
+          [`POST /gateways/FakeGWToken_abc123/${operation}.json`, { data: fakeTransaction() }],
+        ]),
+      );
+      const tool = findTool(`spreedly_gateway_${operation}`);
+      const transaction = {
+        payment_method_token: "FakePMToken_pm001",
+        currency_code: "EUR",
+        ...(operation !== "verify" && { amount: 1000 }),
+        sca_provider_key: "FakeSCAToken_sca001",
+        sca_authentication_parameters: {
+          test_scenario: { scenario: "authenticated", skip_browser: true },
+          exemption_type: "low_value_exemption",
+        },
+        browser_info: Buffer.from(JSON.stringify({ width: 1280 })).toString("base64"),
+      };
+      const params = z
+        .strictObject(tool.schema)
+        .parse({ gateway_token: "FakeGWToken_abc123", ...transaction });
+      await tool.handler(params, { transport });
+      expect(calls[0].options?.body).toEqual({ transaction });
+    },
+  );
 
   describe("spreedly_gateway_authorize", () => {
     it("authorizes a payment", async () => {

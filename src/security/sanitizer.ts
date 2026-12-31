@@ -134,21 +134,21 @@ export function sanitizeParams(params: Record<string, unknown>): Record<string, 
   return result;
 }
 
-const CREDENTIAL_PATTERNS = [
-  /Basic\s+[A-Za-z0-9+/=]+/g,
-  /Bearer\s+[A-Za-z0-9._-]+/g,
-  /[A-Za-z0-9+/]{20,}={0,2}/g,
-];
+const BASIC_PATTERN = /Basic\s+([\w.~+/=-]+)/gi;
+// RFC 6750: one or more characters. This also hides words, as in "bearer token"
+const BEARER_PATTERN = /Bearer\s+[\w.~+/=-]+/gi;
+const LONG_STRING_PATTERN = /[A-Za-z0-9+/]{20,}={0,2}/g;
 
 /**
- * Spreedly resource identifiers that are safe to preserve in agent-facing
- * output. Keep this as an explicit allowlist rather than a pattern so
- * credential-shaped fields like `api_key` or `private_key` are still redacted.
+ * Identifiers whose long values are safe to preserve in agent-facing output.
+ * Keep this as an explicit allowlist rather than a pattern so credential-shaped
+ * fields like `api_key` or `private_key` are still redacted.
  */
 const SAFE_IDENTIFIER_FIELDS = new Set([
   "token",
   "gateway_token",
   "payment_method_token",
+  "payment_method_key",
   "transaction_token",
   "transactionToken",
   "reference_token",
@@ -174,34 +174,41 @@ const SAFE_IDENTIFIER_FIELDS = new Set([
 
 const SECRET_FIELD_NAME = /(password|passphrase|secret|(private|api|secret|access)_?key)$/i;
 
-function isSafeIdentifierField(fieldName: string): boolean {
-  return SAFE_IDENTIFIER_FIELDS.has(fieldName);
+function isSafeIdentifierField(fieldName?: string): boolean {
+  return fieldName !== undefined && SAFE_IDENTIFIER_FIELDS.has(fieldName);
 }
 
-function redactString(value: string): string {
-  let result = value;
-  for (const pattern of CREDENTIAL_PATTERNS) {
-    result = result.replace(new RegExp(pattern.source, pattern.flags), "[REDACTED]");
-  }
-  return result;
+/** RFC 7617: base64 of "user:password", so the "plan" in "basic plan" is not one. It has no colon. */
+function isBasicCredential(value: string): boolean {
+  return Buffer.from(value, "base64").includes(":");
+}
+
+function redactString(value: string, isSafeIdentifier: boolean): string {
+  const redacted = value
+    .replace(BASIC_PATTERN, (match, credential: string) =>
+      isBasicCredential(credential) ? "[REDACTED]" : match,
+    )
+    .replace(BEARER_PATTERN, "[REDACTED]");
+  return isSafeIdentifier ? redacted : redacted.replace(LONG_STRING_PATTERN, "[REDACTED]");
 }
 
 /**
  * Recursively redacts fields named like a secret and credential-like values,
- * preserving values in known-safe identifier fields (tokens, keys). Also strips
- * invisible characters, which can hide instructions to the agent inside
- * customer-supplied text such as a cardholder name. The aggressive catch-all
- * regex acts as a safety net for any non-identifier field that contains a
- * credential-looking string. `toToolResult()` uses this before serializing
- * agent-facing success/error payloads, so transports and handlers can return
- * raw API data without leaking secrets into MCP responses.
+ * preserving long values in known-safe identifier fields (tokens, keys), but not
+ * Basic or Bearer credentials. Also strips invisible characters, which can hide
+ * instructions to the agent inside customer-supplied text such as a cardholder
+ * name. The aggressive catch-all regex acts as a safety net for any
+ * non-identifier field that contains a credential-looking string.
+ * `toToolResult()` uses this before serializing agent-facing success/error
+ * payloads, so transports and handlers can return raw API data without leaking
+ * secrets into MCP responses.
  */
 export function redactSensitiveValues(value: unknown, fieldName?: string): unknown {
   if (value === null || value === undefined) return value;
 
   if (typeof value === "string") {
     const visible = value.replace(INVISIBLE_CHARS, "");
-    return fieldName && isSafeIdentifierField(fieldName) ? visible : redactString(visible);
+    return redactString(visible, isSafeIdentifierField(fieldName));
   }
 
   if (Array.isArray(value)) {

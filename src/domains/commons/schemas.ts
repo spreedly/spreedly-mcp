@@ -203,23 +203,40 @@ export const GooglePaySchema = z
     "Google Pay payment method containing the encrypted payment token from Google's Pay API",
   );
 
+export const ExemptionTypeSchema = z
+  .enum(["low_value_exemption", "transaction_risk_analysis_exemption"])
+  .or(z.string().max(64))
+  .describe("Exemption to request, which makes a challenge less likely; EUR only");
+
+export const AcquiringBankFraudRateSchema = z
+  .enum(["level_one", "level_two", "level_three"])
+  .or(z.string().max(64))
+  .describe(
+    "Bank fraud rate: under 0.01%, 0.01% to 0.06%, or 0.06% to 0.13%; required with transaction_risk_analysis_exemption",
+  );
+
+export const ScaTestScenarioSchema = z
+  .strictObject({
+    scenario: z
+      .enum(["authenticated", "not_authenticated", "challenge"])
+      .or(z.string().max(64))
+      .describe("3DS2 result to simulate"),
+    skip_browser: z
+      .boolean()
+      .optional()
+      .describe("true to skip the browser step; for 'authenticated' and 'not_authenticated' only"),
+  })
+  .describe("Test-only: simulates a 3DS2 flow on a test SCA provider");
+
 export const ScaAuthenticationParametersSchema = z
   .strictObject({
     three_ds_requestor_challenge_ind: z
       .string()
       .optional()
       .describe("Whether a 3DS2 challenge is being requested"),
-    test_scenario: z.boolean().optional().describe("true for a test scenario"),
-    exemption_type: z
-      .array(z.enum(["low_value_exemption", "transaction_risk_analysis_exemption"]))
-      .optional()
-      .describe("Exemption types to request; reduces likelihood of a challenge"),
-    acquiring_bank_fraud_rate: z
-      .string()
-      .optional()
-      .describe(
-        "Bank fraud rate threshold; required when requesting transaction_risk_analysis_exemption",
-      ),
+    test_scenario: ScaTestScenarioSchema.optional(),
+    exemption_type: ExemptionTypeSchema.optional(),
+    acquiring_bank_fraud_rate: AcquiringBankFraudRateSchema.optional(),
   })
   .describe("Additional parameters for the Spreedly 3DS2 Global authentication flow");
 
@@ -411,6 +428,12 @@ export const RecoverParamsSchema = z
   })
   .describe("Spreedly Recover config; retries a failed transaction against fallback gateways");
 
+export const BrowserInfoSchema = z
+  .string()
+  .describe(
+    "Customer's browser info from Spreedly.ThreeDS.serialize; required with sca_provider_key or protection_provider_key for web payments",
+  );
+
 export const CommonGatewayTransactionFields = z.strictObject({
   order_id: z
     .string()
@@ -446,6 +469,7 @@ export const CommonGatewayTransactionFields = z.strictObject({
     .optional()
     .describe("SCA Provider token; triggers 3DS2 Global auth before the gateway call"),
   sca_authentication_parameters: ScaAuthenticationParametersSchema.optional(),
+  browser_info: BrowserInfoSchema.optional(),
   callback_url: z.string().url().optional().describe("URL for async 3DS / offsite result delivery"),
   callback_format: z
     .enum(["json", "xml"])

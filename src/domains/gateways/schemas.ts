@@ -4,6 +4,7 @@ import {
   ApplePaySchema,
   GooglePaySchema,
   BankAccountSchema,
+  BrowserInfoSchema,
   CommonGatewayTransactionFields,
   ProtectionParametersSchema,
   ScaAuthenticationParametersSchema,
@@ -55,6 +56,8 @@ export const ShowGatewaySchema = z.strictObject({
   gateway_token: z.string().describe("The token of the gateway to retrieve"),
 });
 
+const CLEARED_IF_OMITTED = "Leaving it out clears the current one, so send it again to keep it.";
+
 export const UpdateGatewaySchema = z.strictObject({
   gateway_token: z.string().describe("The token of the gateway to update"),
   credentials: z
@@ -66,17 +69,15 @@ export const UpdateGatewaySchema = z.strictObject({
   description: z
     .string()
     .optional()
-    .describe(
-      "Human-readable description for the gateway. Leaving it out clears the current one, so send it again to keep it.",
-    ),
+    .describe(`Human-readable description for the gateway. ${CLEARED_IF_OMITTED}`),
   merchant_profile_key: z
     .string()
     .optional()
-    .describe("Updated Merchant Profile token to associate with this gateway."),
+    .describe(`Merchant Profile token to associate with this gateway. ${CLEARED_IF_OMITTED}`),
   sub_merchant_key: z
     .string()
     .optional()
-    .describe("Updated Sub-merchant token to associate with this gateway."),
+    .describe(`Sub-merchant token to associate with this gateway. ${CLEARED_IF_OMITTED}`),
 });
 
 export const RetainGatewaySchema = z.strictObject({
@@ -158,12 +159,6 @@ export const GatewayPurchaseSchema = CommonGatewayTransactionFields.extend({
     .describe("Token from a completed SCA / 3DS session"),
 
   // Purchase-specific optional fields
-  browser_info: z
-    .string()
-    .optional()
-    .describe(
-      "Serialized browser info from Spreedly.ThreeDS.serialize; required for 3DS2 web flows",
-    ),
   ignore_failed_authentication_result: z
     .boolean()
     .optional()
@@ -222,7 +217,7 @@ export const GatewayVerifySchema = z
     currency_code: z
       .string()
       .optional()
-      .describe("ISO 4217 currency code; required by some gateways"),
+      .describe("ISO 4217 currency code; required with sca_provider_key and by some gateways"),
     ip: z.string().optional().describe("Customer IP; required by some gateways"),
     sub_merchant_key: z
       .string()
@@ -237,6 +232,7 @@ export const GatewayVerifySchema = z
       .optional()
       .describe("SCA Provider token; triggers 3DS2 Global auth before verification"),
     sca_authentication_parameters: ScaAuthenticationParametersSchema.optional(),
+    browser_info: BrowserInfoSchema.optional(),
     gateway_specific_fields: z
       .record(z.string(), z.unknown())
       .optional()

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { AMOUNT_FORMAT } from "../commons/schemas";
+import {
+  AcquiringBankFraudRateSchema,
+  AMOUNT_FORMAT,
+  ExemptionTypeSchema,
+  ScaTestScenarioSchema,
+} from "../commons/schemas";
 
 // Shared card-network details for SCA providers.
 const ScaCardDetailsSchema = z.strictObject({
@@ -37,11 +42,7 @@ export const ScaAuthenticateSchema = z.strictObject({
     .string()
     .describe("Token of the SCA Provider to authenticate against (path parameter)"),
   payment_method_token: z.string().describe("Token of the payment method to authenticate"),
-  browser_info: z
-    .string()
-    .describe(
-      "Serialized browser data gathered via `Spreedly.ThreeDS.serialize`. Required for web-based 3DS2 Global flows; may be omitted for test scenarios.",
-    ),
+  browser_info: z.string().describe("Customer's browser info from Spreedly.ThreeDS.serialize"),
   currency_code: z
     .string()
     .length(3)
@@ -53,38 +54,22 @@ export const ScaAuthenticateSchema = z.strictObject({
     .positive()
     .optional()
     .describe(`Amount of the transaction being authenticated ${AMOUNT_FORMAT}`),
-  test_scenario: z
-    .strictObject({
-      scenario: z
-        .string()
-        .describe(
-          "Test-flow scenario name. Refer to Spreedly's 3DS2 Global Testing Guide for valid values.",
-        ),
-      ucaf_override: z
-        .string()
-        .optional()
-        .describe("Test-only: CAVV or UCAF to return for an authenticated scenario"),
-    })
+  test_scenario: ScaTestScenarioSchema.extend({
+    ucaf_override: z
+      .string()
+      .optional()
+      .describe("CAVV or UCAF to return for an authenticated scenario"),
+  })
     .optional()
-    .describe("Test-only: specifies a 3DS2 test-flow scenario to exercise."),
+    .describe("Test-only: simulates a 3DS2 flow on a test SCA provider"),
   force_daf: z
     .boolean()
     .optional()
     .describe(
       "When `true`, forces Visa DAF (Digital Authentication Framework) for this authentication.",
     ),
-  exemption_type: z
-    .enum(["low_value", "transaction_risk_analysis_exemption"])
-    .optional()
-    .describe(
-      "Exemption type to request in order to reduce challenge likelihood. `low_value` or `transaction_risk_analysis_exemption`.",
-    ),
-  acquiring_bank_fraud_rate: z
-    .string()
-    .optional()
-    .describe(
-      "Required when `exemption_type` is `transaction_risk_analysis_exemption`. The acquiring bank's fraud rate threshold.",
-    ),
+  exemption_type: ExemptionTypeSchema.optional(),
+  acquiring_bank_fraud_rate: AcquiringBankFraudRateSchema.optional(),
   three_ds_requestor_challenge_ind: z
     .string()
     .optional()
